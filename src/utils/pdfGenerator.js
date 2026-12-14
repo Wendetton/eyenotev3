@@ -15,7 +15,8 @@ const formatValue = (value) => {
   return '0.00';
 };
 
-export const generatePrescriptionPDF = (patientData, documentData) => {
+// Monta o PDF da receita sem salvar nem imprimir. Retorna o documento e o nome do arquivo.
+export const buildPrescriptionPDF = (patientData, documentData) => {
   const pdf = new jsPDF();
   
   // Configurações gerais - layout clean
@@ -126,8 +127,14 @@ export const generatePrescriptionPDF = (patientData, documentData) => {
   
   // Gerar o PDF
   const fileName = `receita_${patientData.name.replace(/\s+/g, '_')}_${formattedDate.replace(/\//g, '-')}.pdf`;
+
+  return { pdf, fileName };
+};
+
+// Baixa o PDF da receita no próprio aparelho.
+export const generatePrescriptionPDF = (patientData, documentData) => {
+  const { pdf, fileName } = buildPrescriptionPDF(patientData, documentData);
   pdf.save(fileName);
-  
   return fileName;
 };
 
