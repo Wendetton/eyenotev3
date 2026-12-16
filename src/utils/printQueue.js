@@ -1,6 +1,7 @@
 import { addDoc, collection, deleteDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { buildPrescriptionPDF } from '@/utils/pdfGenerator';
+import { getPrescriptionType } from '@/utils/prescription';
 
 // Fila de impressão: cada documento é uma receita a imprimir. O agente que roda no
 // computador da mesa (pasta print-agent/) escuta esta coleção e imprime na hora.
@@ -11,13 +12,14 @@ const AGENT_TIMEOUT_MS = 12000;
 
 // O PDF vai embutido no próprio pedido (base64) para o agente não precisar baixar
 // nada depois: assim que o pedido chega, ele já tem o que imprimir.
-export const sendPrescriptionToPrinter = async (patient, documentData, docId) => {
-  const { pdf, fileName } = buildPrescriptionPDF(patient, documentData);
+export const sendPrescriptionToPrinter = async (patient, documentData, docId, options = {}) => {
+  const { pdf, fileName } = buildPrescriptionPDF(patient, documentData, options);
   const pdfBase64 = pdf.output('datauristring').split(',')[1];
 
   return addDoc(collection(db, PRINT_JOBS_COLLECTION), {
     status: 'pending',
     type: 'prescription',
+    prescriptionType: getPrescriptionType(documentData),
     fileName,
     pdfBase64,
     docId: docId || null,

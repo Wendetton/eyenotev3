@@ -58,7 +58,7 @@ async function sendToPrinter(file, printerName) {
     return;
   }
   const { default: printer } = await import('pdf-to-printer');
-  await printer.print(file, printerName ? { printer: printerName } : {});
+  await printer.print(file, { ...(printerName ? { printer: printerName } : {}), scale: "noscale", paperSize: "A4" });
 }
 
 async function main() {

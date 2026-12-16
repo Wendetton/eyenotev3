@@ -22,6 +22,7 @@ import ExamViewer from '@/components/doctor/ExamViewer';
 import CallPatientBar from '@/components/doctor/CallPatientBar';
 import PatientCard from '@/components/patient/PatientCard';
 import ArchivedPatients from '@/components/common/ArchivedPatients';
+import PrescriptionPrintDialog from '@/components/doctor/PrescriptionPrintDialog';
 
 import {
   subscribeToDocumentPatients,
@@ -122,6 +123,7 @@ export default function DocumentPage() {
   const [copyStatus, setCopyStatus] = useState('');
   const [refractionCopyStatus, setRefractionCopyStatus] = useState('');
   const [printStatus, setPrintStatus] = useState('');
+  const [showPrintDialog, setShowPrintDialog] = useState(false);
   const printWatchRef = useRef(null);
   const [activeUsers, setActiveUsers] = useState([]);
 
@@ -641,19 +643,25 @@ export default function DocumentPage() {
   };
 
   // Baixa o PDF no próprio aparelho (reserva, caso a impressão automática não esteja disponível).
-  const handleGeneratePrescription = () => {
+  const handleGeneratePrescription = (options) => {
+    setShowPrintDialog(false);
     try {
       if (!selectedPatient) return alert('Nenhum paciente selecionado');
-      const fileName = generatePrescriptionPDF(selectedPatient, documentData);
-      alert(`Receita gerada com sucesso: ${fileName}`);
+      generatePrescriptionPDF(selectedPatient, documentData, options);
     } catch (e) {
       console.error('Erro ao gerar receita:', e);
       alert('Erro ao gerar receita. Tente novamente.');
     }
   };
 
+  const openPrintDialog = () => {
+    if (!selectedPatient) return alert('Nenhum paciente selecionado');
+    setShowPrintDialog(true);
+  };
+
   // Envia a receita para a fila de impressão; o agente no computador da mesa imprime sozinho.
-  const handlePrintPrescription = async () => {
+  const handlePrintPrescription = async (options) => {
+    setShowPrintDialog(false);
     if (!selectedPatient) return alert('Nenhum paciente selecionado');
     if (printWatchRef.current) return; // já há uma impressão em andamento
     const finish = (label) => {
@@ -664,7 +672,7 @@ export default function DocumentPage() {
     try {
       setPrintStatus('Enviando...');
       printWatchRef.current = () => {};
-      const jobRef = await sendPrescriptionToPrinter(selectedPatient, documentData, docId);
+      const jobRef = await sendPrescriptionToPrinter(selectedPatient, documentData, docId, options);
       printWatchRef.current = watchPrintJob(jobRef, {
         onStatus: (status, job) => {
           if (status === 'pending') setPrintStatus('Aguardando impressora...');
@@ -677,7 +685,7 @@ export default function DocumentPage() {
         },
         onTimeout: () => {
           finish('Sem resposta');
-          alert('O computador da mesa não respondeu. Verifique se ele está ligado e com o agente de impressão aberto. A receita não será impressa depois; envie novamente ou use "Baixar PDF".');
+          alert('O computador da mesa não respondeu. Verifique se ele está ligado e com o agente de impressão aberto. A receita não será impressa depois; envie novamente ou use "Baixar PDF" na janela de impressão.');
         },
       });
     } catch (e) {
@@ -906,20 +914,24 @@ export default function DocumentPage() {
                   Arquivar Paciente
                 </button>
                 <button
-                  onClick={handlePrintPrescription}
+                  onClick={openPrintDialog}
                   disabled={!!printStatus}
                   className="px-6 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-80 text-white font-semibold rounded-md shadow-sm"
                 >
                   {printStatus || 'Imprimir Receita'}
                 </button>
-                <button
-                  onClick={handleGeneratePrescription}
-                  className="px-4 py-2 bg-white hover:bg-gray-50 text-green-700 font-semibold rounded-md shadow-sm border border-green-600"
-                >
-                  Baixar PDF
-                </button>
               </div>
             </div>
+
+            {showPrintDialog && selectedPatient && (
+              <PrescriptionPrintDialog
+                patient={selectedPatient}
+                documentData={documentData}
+                onPrint={handlePrintPrescription}
+                onDownload={handleGeneratePrescription}
+                onClose={() => setShowPrintDialog(false)}
+              />
+            )}
 
             {/* Usuários Ativos */}
             <div className="mt-6 bg-white p-6 rounded-lg shadow-lg border-t-4 border-indigo-500">
