@@ -37,3 +37,8 @@ Depois de mudar o `config.json` ou atualizar os arquivos, reinicie o computador.
 - Veja o arquivo `agent.log` nesta pasta.
 - Para testar sem gastar papel: `node agent.mjs --dry-run` salva os PDFs na pasta `saida`.
 - Para remover da inicialização: `desinstalar.bat`.
+
+## Pacote para download
+
+O site serve este agente pronto em `/eyenote-print-agent.zip` (arquivo `public/eyenote-print-agent.zip`,
+já com o `config.json` apontando para o site). Ao alterar o agente, gere o ZIP de novo.
