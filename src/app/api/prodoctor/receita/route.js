@@ -14,6 +14,14 @@ export const maxDuration = 30;
 
 const PD_BASE = process.env.PRODOCTOR_API_BASE || 'https://open-api.prodoctor.net/api/v1/';
 const LOCAL_PRODOCTOR = 1;
+
+// Código do Eyenote de cada médico -> código do usuário dele no ProDoctor (os mesmos do
+// Painel). A receita é gravada em nome do médico, e não da chave da API, para que ele
+// consiga gerenciar (e excluir) o documento dentro do ProDoctor.
+const USUARIOS_PRODOCTOR = {
+  xqw91md52y: 4, // Dr. Fernando
+  ztnz7qyvshe: 2, // Dr. Paulo
+};
 const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 const FIRESTORE_HOST = process.env.FIRESTORE_EMULATOR_HOST
   ? `http://${process.env.FIRESTORE_EMULATOR_HOST}`
@@ -62,16 +70,24 @@ async function pdCall(method, route, body) {
   try { return JSON.parse(text).payload; } catch { return null; }
 }
 
-// Envia com a data de agora; se o ProDoctor recusar (HTTP 400, nada gravado), tenta sem a
-// data, que é opcional. Sem outra repetição: repetir após falha de rede poderia duplicar o
-// documento no prontuário.
+// Envia com a data de agora e o usuário (médico); se o ProDoctor recusar (HTTP 400, nada
+// gravado), tenta sem a data e, por fim, também sem o usuário — os dois são opcionais.
+// Só repete após HTTP 400: repetir após falha de rede poderia duplicar o documento.
 async function sendDocument(method, route, body, stamp) {
-  try {
-    return await pdCall(method, route, { ...body, dataInformada: stamp });
-  } catch (e) {
-    if (e.status !== 400) throw e;
-    return pdCall(method, route, body);
+  const { usuario, ...semUsuario } = body;
+  const tentativas = [{ ...body, dataInformada: stamp }, body];
+  if (usuario) tentativas.push(semUsuario);
+  let erro;
+  for (const tentativa of tentativas) {
+    try {
+      return await pdCall(method, route, tentativa);
+    } catch (e) {
+      if (e.status !== 400) throw e;
+      erro = e;
+      console.warn('[prodoctor] envio recusado (HTTP 400); tentando formato mais simples', e.message);
+    }
   }
+  throw erro;
 }
 
 export async function POST(req) {
@@ -114,6 +130,8 @@ export async function POST(req) {
       anotacoes: `Receita de óculos (lentes ${isProg ? 'progressivas' : 'monofocais'}). Enviada pelo Eyenote.`,
       localProDoctor: { codigo: LOCAL_PRODOCTOR },
     };
+    const usuario = USUARIOS_PRODOCTOR[docId];
+    if (usuario) doc.usuario = { codigo: usuario };
 
     // Receita reimpressa no mesmo dia substitui a anterior em vez de duplicar.
     const previous = fields.prodoctorReceita?.mapValue?.fields;
