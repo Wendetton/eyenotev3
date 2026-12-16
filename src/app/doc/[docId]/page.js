@@ -31,7 +31,7 @@ import {
 } from '@/utils/patientUtils';
 
 import { generatePrescriptionPDF } from '@/utils/pdfGenerator';
-import { sendPrescriptionToPrinter, watchPrintJob } from '@/utils/printQueue';
+import { sendPrescriptionToPrinter, saveToProntuario, watchPrintJob } from '@/utils/printQueue';
 import { formatPastedRefraction } from '@/utils/refractionPaste';
 
 /* ------------------------- util ------------------------- */
@@ -123,6 +123,7 @@ export default function DocumentPage() {
   const [copyStatus, setCopyStatus] = useState('');
   const [refractionCopyStatus, setRefractionCopyStatus] = useState('');
   const [printStatus, setPrintStatus] = useState('');
+  const [prontuarioStatus, setProntuarioStatus] = useState(null); // { ok, text }
   const [showPrintDialog, setShowPrintDialog] = useState(false);
   const printWatchRef = useRef(null);
   const [activeUsers, setActiveUsers] = useState([]);
@@ -672,7 +673,19 @@ export default function DocumentPage() {
     try {
       setPrintStatus('Enviando...');
       printWatchRef.current = () => {};
-      const jobRef = await sendPrescriptionToPrinter(selectedPatient, documentData, docId, options);
+      const patientId = selectedPatient.id;
+      const { jobRef, pdfBase64, prescriptionType } = await sendPrescriptionToPrinter(selectedPatient, documentData, docId, options);
+
+      // Em paralelo, salva a receita no prontuário do ProDoctor. A impressão não espera por isso.
+      setProntuarioStatus({ ok: true, text: 'Prontuário: salvando...' });
+      saveToProntuario({ patientId, docId, pdfBase64, prescriptionType }).then((r) => {
+        setProntuarioStatus(
+          r.saved
+            ? { ok: true, text: r.replaced ? 'Prontuário: receita substituída ✓' : 'Prontuário: receita salva ✓' }
+            : { ok: false, text: `Não salvo no prontuário: ${r.message || 'erro desconhecido'}` }
+        );
+        setTimeout(() => setProntuarioStatus(null), r.saved ? 6000 : 15000);
+      });
       printWatchRef.current = watchPrintJob(jobRef, {
         onStatus: (status, job) => {
           if (status === 'pending') setPrintStatus('Aguardando impressora...');
@@ -922,6 +935,12 @@ export default function DocumentPage() {
                 </button>
               </div>
             </div>
+
+            {prontuarioStatus && (
+              <p className={`mt-2 text-sm font-medium ${prontuarioStatus.ok ? 'text-green-700' : 'text-red-600'}`} role="status">
+                {prontuarioStatus.text}
+              </p>
+            )}
 
             {showPrintDialog && selectedPatient && (
               <PrescriptionPrintDialog
