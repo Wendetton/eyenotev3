@@ -10,7 +10,10 @@ function sanitize(s){ return String(s || "").replace(/\s+/g," ").trim().slice(0,
 const CONSULTORIOS = [
   { value: "1", label: "Consultório 1" },
   { value: "2", label: "Consultório 2" },
+  { value: "3", label: "Consultório 3" },
 ];
+
+const VALID_VALUES = CONSULTORIOS.map(c => c.value);
 
 const LS_KEY = "tv_last_consultorio";
 
@@ -18,8 +21,8 @@ const LS_KEY = "tv_last_consultorio";
 function normalizeConsultorio(val) {
   if (!val) return "";
   const s = String(val).trim();
-  // se já for "1" ou "2", mantém
-  if (s === "1" || s === "2") return s;
+  // se já for um valor válido ("1", "2", "3"), mantém
+  if (VALID_VALUES.includes(s)) return s;
   // se vier “Consultório X”
   const m = s.match(/consult[óo]rio\s*(\d+)/i);
   if (m && m[1]) return m[1];
@@ -39,7 +42,7 @@ export default function CallPatientBar({ patient, compact = true }) {
     if (typeof window !== "undefined") {
       const saved = window.localStorage.getItem(LS_KEY);
       const norm = normalizeConsultorio(saved);
-      if (norm === "1" || norm === "2") return norm;
+      if (VALID_VALUES.includes(norm)) return norm;
     }
     return "1"; // padrão
   });
@@ -50,7 +53,7 @@ export default function CallPatientBar({ patient, compact = true }) {
 
   useEffect(() => setNome(baseName), [baseName]);
 
-  // Sempre persistir apenas “1” ou “2”
+  // Sempre persistir apenas o número do consultório
   useEffect(() => {
     try { window.localStorage.setItem(LS_KEY, consultorio); } catch {}
   }, [consultorio]);
@@ -61,7 +64,7 @@ export default function CallPatientBar({ patient, compact = true }) {
     if (!finalName){ setErr("Informe um nome."); return; }
     try{
       setBusy(true);
-      // IMPORTANTE: enviamos apenas "1" ou "2" para a TV
+      // IMPORTANTE: enviamos apenas o número ("1", "2", "3") para a TV
       await callOnWebTV({ nome: finalName, sala: consultorio });
       setOk(`Chamado: ${finalName} — Consultório ${consultorio}`);
       setTimeout(() => setOk(""), 2000);
