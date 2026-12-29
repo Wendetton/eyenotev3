@@ -80,7 +80,7 @@ export default function CallPatientBar({ patient, compact = true }) {
   if (compact) {
     return (
       <div
-        className="flex items-end gap-2"
+        className="relative flex items-end gap-2"
         aria-label="Chamar paciente na TV"
       >
         <div className="flex flex-col">
@@ -89,7 +89,7 @@ export default function CallPatientBar({ patient, compact = true }) {
             type="text"
             value={nome}
             onChange={(e)=>setNome(e.target.value)}
-            className="w-[220px] rounded-md border border-gray-300 px-2 py-1.5 text-black shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+            className="w-[150px] lg:w-[190px] xl:w-[220px] rounded-md border border-gray-300 px-2 py-1.5 text-black shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
             placeholder="Nome do paciente"
           />
         </div>
@@ -99,7 +99,7 @@ export default function CallPatientBar({ patient, compact = true }) {
           <select
             value={consultorio}
             onChange={(e)=>setConsultorio(normalizeConsultorio(e.target.value))}
-            className="w-[160px] rounded-md border border-gray-300 px-2 py-1.5 text-black shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+            className="w-[135px] xl:w-[160px] rounded-md border border-gray-300 px-2 py-1.5 text-black shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
           >
             {CONSULTORIOS.map(opt => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -120,7 +120,7 @@ export default function CallPatientBar({ patient, compact = true }) {
 
         {/* feedback discreto */}
         {(ok || err) && (
-          <span className={`ml-1 text-xs ${ok ? 'text-green-600' : 'text-red-600'}`}>
+          <span className={`absolute right-0 top-full mt-0.5 whitespace-nowrap text-xs ${ok ? 'text-green-600' : 'text-red-600'}`}>
             {ok || err}
           </span>
         )}
