@@ -15,6 +15,7 @@ import {
   where,
   getDocs
 } from 'firebase/firestore';
+import { ClipboardPen } from 'lucide-react';
 import { db } from '@/lib/firebase';
 
 import PatientSelector from '@/components/doctor/PatientSelector';
@@ -798,6 +799,10 @@ export default function DocumentPage() {
       );
     }
 
+    const rotuloEvolucao = evolucaoDe === selectedPatient.id
+      ? 'Fechar evolução'
+      : temRascunho(docId, selectedPatient.id) ? 'Continuar evolução' : 'Evolução';
+
     // Interface integrada: Receita + Exames
     return (
       <div className="container mx-auto p-4 flex flex-col min-h-screen bg-gray-100">
@@ -832,9 +837,14 @@ export default function DocumentPage() {
                 type="button"
                 onClick={() => setEvolucaoDe(evolucaoDe === selectedPatient.id ? null : selectedPatient.id)}
                 aria-expanded={evolucaoDe === selectedPatient.id}
-                className="min-h-[44px] px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-md shadow-sm whitespace-nowrap"
+                aria-label={rotuloEvolucao}
+                title={rotuloEvolucao}
+                className={`relative w-11 h-11 flex items-center justify-center rounded-md border border-blue-600 shadow-sm ${evolucaoDe === selectedPatient.id ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-white text-blue-600 hover:bg-blue-50'}`}
               >
-                {evolucaoDe === selectedPatient.id ? 'Fechar evolução' : temRascunho(docId, selectedPatient.id) ? 'Continuar evolução' : 'Evolução'}
+                <ClipboardPen className="w-6 h-6" aria-hidden="true" />
+                {rotuloEvolucao === 'Continuar evolução' && (
+                  <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-amber-500 ring-2 ring-white" aria-hidden="true" />
+                )}
               </button>
               <CallPatientBar patient={selectedPatient} compact />
             </div>
