@@ -25,11 +25,12 @@ try {
   [void](New-Item -ItemType Directory -Force -Path $dest)
   foreach ($f in 'assistente.ps1', 'nucleo.ps1', 'janelas.cs') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $f) -Destination $dest -Force }
   $cfgFile = Join-Path $dest 'config.json'
-  $cfg = @{ siteUrl = 'https://eyenotev3.vercel.app'; tecla = 'F9' }
+  $cfg = @{ siteUrl = 'https://eyenotev3.vercel.app'; tecla = 'Ctrl+Space' }
   if (Test-Path -LiteralPath $cfgFile) {
     $o = [IO.File]::ReadAllText($cfgFile) | ConvertFrom-Json
     if ($o.siteUrl) { $cfg.siteUrl = $o.siteUrl }
-    if ($o.tecla) { $cfg.tecla = $o.tecla }
+    if ($o.tecla -and $o.tecla -ne 'F9') { # F9 era o padrão antigo
+      $cfg.tecla = $o.tecla }
   }
   $cfg.medico = $doctors[$n][0]; $cfg.docId = $doctors[$n][1]
   [IO.File]::WriteAllText($cfgFile, ($cfg | ConvertTo-Json))
@@ -42,6 +43,6 @@ try {
   Invoke-Item -LiteralPath $link
 
   Write-Host ''
-  Write-Host "Pronto. No ProDoctor, clique no campo da evolução e aperte $($cfg.tecla)." -ForegroundColor Green
+  Write-Host "Pronto. No ProDoctor, clique no campo da evolução e aperte $($cfg.tecla -replace 'Space', 'Espaço')." -ForegroundColor Green
   Write-Host 'O assistente abre sozinho quando o Windows liga. O ícone fica perto do relógio.'
 } catch { Write-Host "ERRO: $($_.Exception.Message)" -ForegroundColor Red }

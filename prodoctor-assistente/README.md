@@ -13,13 +13,13 @@ Ele passa a abrir sozinho com o Windows. Para remover, use `desinstalar.bat`.
 ## Usar
 
 1. Selecione o paciente e preencha a refração no EyeNote.
-2. No ProDoctor, clique no campo da evolução e aperte **F9**.
+2. No ProDoctor, clique no campo da evolução e aperte **Ctrl+Espaço**.
 3. Confira o painel: nome no EyeNote, trecho da tela do ProDoctor onde ele foi lido e texto.
-4. Aperte **F9** de novo para inserir, ou **Esc** para cancelar.
+4. Aperte **Ctrl+Espaço** de novo para inserir, ou **Esc** para cancelar.
 5. Confira a evolução e salve. O assistente nunca salva.
 
 Se o nome não for encontrado na tela, ou se o grau estiver todo zerado, o painel fica
-vermelho e só **Shift+F9** insere. O painel some em 40 segundos.
+vermelho e só **Ctrl+Shift+Espaço** insere. O painel some em 40 segundos.
 
 ## Como funciona
 
@@ -35,7 +35,7 @@ vermelho e só **Shift+F9** insere. O painel some em 40 segundos.
 
 Arquivos em `%LOCALAPPDATA%\EyenoteAssistente`:
 
-- `config.json`: `tecla` (padrão `F9`), `siteUrl` e o médico. Feche e abra o assistente depois de mudar.
+- `config.json`: `tecla` (padrão `Ctrl+Space`; aceita também `F1` a `F12`), `siteUrl` e o médico. Feche e abra o assistente depois de mudar.
 - `assistente.log`: registro sem nome nem dado de paciente.
 
 Testes das regras: `pwsh -File teste/nucleo.teste.ps1`.

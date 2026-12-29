@@ -86,3 +86,14 @@ function Get-RefractionText($patient, [datetime]$date) {
   foreach ($v in $od.esf, $od.cil, $oe.esf, $oe.cil) { if ((ConvertTo-Number $v) -ne 0) { $filled = $true } }
   return @{ Text = ($lines -join "`n"); Filled = [bool]$filled }
 }
+
+# "Ctrl+Space" ou "F8" -> tecla, se usa Ctrl, e como mostrar o atalho normal e o com Shift.
+function ConvertFrom-Shortcut([string]$s) {
+  $m = [regex]::Match($s.Trim(), '^(Ctrl\+)?([A-Za-z0-9]+)$', 'IgnoreCase')
+  if (-not $m.Success) { throw "Tecla inválida em config.json: $s" }
+  $ctrl = $m.Groups[1].Success; $key = $m.Groups[2].Value
+  if (-not $ctrl -and $key -notmatch '^F([1-9]|1[0-2])$') { throw "Sem Ctrl, a tecla precisa ser de F1 a F12: $s" }
+  $shown = if ($key -eq 'Space') { 'Espaço' } else { $key.ToUpperInvariant() }
+  $c = if ($ctrl) { 'Ctrl+' } else { '' }
+  return @{ Ctrl = $ctrl; Key = $key; Label = "$c$shown"; Force = "${c}Shift+$shown" }
+}

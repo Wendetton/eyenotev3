@@ -16,6 +16,9 @@ Check 'preenchida' $r.Filled $true
 $r = Get-RefractionText @{ annotations = 'x' } $d
 Check 'vazia' $r.Text "Refração prescrita (29/12/2026):`nOD: 0,00`nOE: 0,00"
 Check 'vazia avisa' $r.Filled $false
+$c = ConvertFrom-Shortcut 'Ctrl+Space'; Check 'atalho' "$($c.Ctrl)|$($c.Key)|$($c.Label)|$($c.Force)" 'True|Space|Ctrl+Espaço|Ctrl+Shift+Espaço'
+$c = ConvertFrom-Shortcut 'F8'; Check 'atalho F8' "$($c.Ctrl)|$($c.Key)|$($c.Label)|$($c.Force)" 'False|F8|F8|Shift+F8'
+$e = ''; try { ConvertFrom-Shortcut 'E' } catch { $e = 'recusado' }; Check 'atalho sem Ctrl' $e 'recusado'
 if ($env:EYENOTE_FIRESTORE) {
   $fb = @{ projectId = 'p'; apiKey = 'k' }
   $s = Get-SelectedPatient $fb 'novo'; Check 'selecionado' "$($s.Id)|$($s.Name)" 'abc|José Ação'

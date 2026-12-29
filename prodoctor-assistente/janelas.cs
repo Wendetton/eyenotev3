@@ -18,7 +18,7 @@ public class HotkeyWindow : NativeWindow {
   [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
   public event Action<int> Pressed;
   public HotkeyWindow() { CreateHandle(new CreateParams()); }
-  public bool Add(int id, bool shift, Keys key) { return RegisterHotKey(Handle, id, (shift ? 4u : 0u) | 0x4000u, (uint)key); }
+  public bool Add(int id, bool ctrl, bool shift, Keys key) { return RegisterHotKey(Handle, id, (ctrl ? 2u : 0u) | (shift ? 4u : 0u) | 0x4000u, (uint)key); }
   public void Remove(int id) { UnregisterHotKey(Handle, id); }
   protected override void WndProc(ref Message m) {
     if (m.Msg == 0x0312 && Pressed != null) Pressed(m.WParam.ToInt32());

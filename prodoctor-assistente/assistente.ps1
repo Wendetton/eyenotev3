@@ -1,5 +1,6 @@
 ﻿# Assistente do EyeNote para o ProDoctor (instalado no Windows).
-# F9 mostra a refração do paciente selecionado no EyeNote; F9 de novo cola na evolução.
+# Ctrl+Espaço mostra a refração do paciente selecionado no EyeNote; de novo, cola na evolução.
+# (O atalho muda em config.json. As teclas F1 a F12 controlam volume e brilho em muitos teclados.)
 # Nunca salva a evolução. O registro (assistente.log) não guarda nome nem dado de paciente.
 
 $ErrorActionPreference = 'Stop'
@@ -25,7 +26,8 @@ try {
   [void][Win]::SetProcessDPIAware()
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   $config = [IO.File]::ReadAllText((Join-Path $here 'config.json')) | ConvertFrom-Json
-  $key = [Windows.Forms.Keys]($config.tecla)
+  $cut = ConvertFrom-Shortcut $config.tecla
+  $key = [Windows.Forms.Keys]($cut.Key)
 } catch { Write-Log "ERRO ao iniciar: $($_.Exception.Message)"; exit 1 }
 
 # A configuração do Firebase vem do site; a cópia salva serve se o site estiver fora do ar.
@@ -160,12 +162,12 @@ function Test-ProDoctorInFront([IntPtr]$h) {
   try { return (Get-Process -Id ([Win]::Pid($h))).ProcessName -like '*prodoctor*' } catch { return $false }
 }
 
-# ---------- F9: buscar, conferir e mostrar ----------
+# ---------- Atalho: buscar, conferir e mostrar ----------
 function Start-Preview {
   Hide-Panel
   $top = [Win]::GetForegroundWindow()
   if (-not (Test-ProDoctorInFront $top)) {
-    Show-Panel 'info' 'Abra a evolução no ProDoctor' -check "Clique no campo da evolução e aperte $key de novo."; return
+    Show-Panel 'info' 'Abra a evolução no ProDoctor' -check "Clique no campo da evolução e aperte $($cut.Label) de novo."; return
   }
   Start-Sleep -Milliseconds 120 # deixa o painel anterior sumir antes da foto: ele mostra o nome
   $shot = Get-Shot $top
@@ -190,16 +192,16 @@ function Start-Preview {
     if (-not $ref.Filled) { $problems += 'ATENÇÃO: o grau está todo zerado no EyeNote.' }
 
     if ($problems.Count) {
-      Show-Panel 'alerta' 'Confira antes de inserir' $sel.Name ($problems -join "`n") $crop $ref.Text 'Shift+F9 insere mesmo assim   |   Esc cancela'.Replace('F9', "$key") 40
+      Show-Panel 'alerta' 'Confira antes de inserir' $sel.Name ($problems -join "`n") $crop $ref.Text "$($cut.Force) insere mesmo assim   |   Esc cancela" 40
     } else {
-      Show-Panel 'ok' 'Refração do EyeNote' $sel.Name 'Nome encontrado nesta parte da tela do ProDoctor. Confira:' $crop $ref.Text "$key insere onde está o cursor   |   Esc cancela" 40
+      Show-Panel 'ok' 'Refração do EyeNote' $sel.Name 'Nome encontrado nesta parte da tela do ProDoctor. Confira:' $crop $ref.Text "$($cut.Label) insere onde está o cursor   |   Esc cancela" 40
     }
     $script:pending = @{ Top = $top; Id = $sel.Id; Name = $sel.Name; Text = $ref.Text; Matched = [bool]$box; Force = [bool]$problems.Count; Since = [DateTime]::UtcNow }
-    [void]$hot.Add(2, $true, $key); [void]$hot.Add(3, $false, [Windows.Forms.Keys]::Escape)
+    [void]$hot.Add(2, $cut.Ctrl, $true, $key); [void]$hot.Add(3, $false, $false, [Windows.Forms.Keys]::Escape)
   } finally { $shot.Dispose() }
 }
 
-# ---------- F9 de novo: conferir outra vez e colar ----------
+# ---------- Atalho de novo: conferir outra vez e colar ----------
 function Invoke-Insert([bool]$force) {
   $p = $script:pending
   # Teclas apertadas enquanto o painel carregava não valem como confirmação.
@@ -220,7 +222,7 @@ function Invoke-Insert([bool]$force) {
     try { if (-not (Find-Name $shot $p.Name)) { $why = 'O nome do paciente não está mais na tela do ProDoctor.' } } finally { $shot.Dispose() }
   }
   if (-not $why -and [Win]::GetForegroundWindow() -ne $p.Top) { $why = 'O ProDoctor não estava na frente.' }
-  if ($why) { Write-Log 'Inserção cancelada pela segunda conferência.'; Show-Panel 'alerta' 'Nada foi inserido' -check "$why Aperte $key para começar de novo." -seconds 8; return }
+  if ($why) { Write-Log 'Inserção cancelada pela segunda conferência.'; Show-Panel 'alerta' 'Nada foi inserido' -check "$why Aperte $($cut.Label) para começar de novo." -seconds 8; return }
 
   $old = $null; try { if ([Windows.Forms.Clipboard]::ContainsText()) { $old = [Windows.Forms.Clipboard]::GetText() } } catch {}
   try {
@@ -250,18 +252,18 @@ $hot.add_Pressed({
 $hideTimer.add_Tick({ try { Hide-Panel } catch {} })
 
 $tray = New-Object Windows.Forms.NotifyIcon
-$tray.Icon = [Drawing.SystemIcons]::Information; $tray.Text = "EyeNote no ProDoctor ($key)"
+$tray.Icon = [Drawing.SystemIcons]::Information; $tray.Text = "EyeNote no ProDoctor ($($cut.Label))"
 $menu = New-Object Windows.Forms.ContextMenuStrip
 [void]$menu.Items.Add("Médico: $($config.medico)"); $menu.Items[0].Enabled = $false
 $menu.Items.Add('Sair').add_Click({ [Windows.Forms.Application]::Exit() })
 $tray.ContextMenuStrip = $menu; $tray.Visible = $true
 
 Clear-Shots
-if ($hot.Add(1, $false, $key)) {
-  Write-Log "Assistente pronto. Tecla: $key."
-  $tray.ShowBalloonTip(4000, 'EyeNote no ProDoctor', "Pronto. Na evolução, aperte $key.", 'Info')
+if ($hot.Add(1, $cut.Ctrl, $false, $key)) {
+  Write-Log "Assistente pronto. Tecla: $($cut.Label)."
+  $tray.ShowBalloonTip(4000, 'EyeNote no ProDoctor', "Pronto. Na evolução, aperte $($cut.Label).", 'Info')
 } else {
-  Write-Log "A tecla $key já está em uso por outro programa."
-  $tray.ShowBalloonTip(10000, 'EyeNote no ProDoctor', "A tecla $key já está em uso por outro programa. Troque em config.json.", 'Warning')
+  Write-Log "A tecla $($cut.Label) já está em uso por outro programa."
+  $tray.ShowBalloonTip(10000, 'EyeNote no ProDoctor', "A tecla $($cut.Label) já está em uso por outro programa. Troque em config.json.", 'Warning')
 }
 try { [Windows.Forms.Application]::Run() } finally { $tray.Visible = $false; $tray.Dispose(); $hot.Remove(1); Hide-Panel }
