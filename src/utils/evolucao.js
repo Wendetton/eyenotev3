@@ -2,23 +2,17 @@
 // A evolução é texto comum: cada campo é localizado pelo rótulo do modelo do médico.
 
 export const MODELO = `QP: ROTINA
-
 HP: NEGA
 HOP: NEGA
 ÓCULOS EM USO: 
 AV CC OD: 20/20 OE: 20/20
 BIO
-
 OD: SEM ALT
-
 OE: SEM ALT
-
 FO OD: ESCV FISIO    OE: ESCV FISIO
-
 TONO OD: 12               OE: 12
 
 CONDUTA:
-
 PRESCREVO RX / ORIENTO ADAPTAÇÃO`;
 
 export const LINHA_RX = 'PRESCREVO RX / ORIENTO ADAPTAÇÃO';
@@ -82,7 +76,7 @@ export function trocarCampo(texto, id, valor) {
   if (!c) return texto;
   let antes = texto.slice(0, c.ini);
   // Conduta vazia: recomeça na linha própria, sem acumular linhas em branco.
-  if (id === 'cd' && !c.valor) return `${antes.trimEnd()}\n\n${valor}`;
+  if (id === 'cd' && !c.valor) return `${antes.trimEnd()}\n${valor}`;
   if (/:$/.test(antes)) antes += ' ';
   return antes + valor + texto.slice(c.fim);
 }

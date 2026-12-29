@@ -18,7 +18,7 @@ function lerRascunho(k) {
 }
 export const temRascunho = (docId, patientId) => typeof window !== 'undefined' && !!lerRascunho(chave(docId, patientId));
 
-const LETRA = 'whitespace-pre-wrap break-words px-5 py-4 text-base leading-relaxed font-sans';
+const LETRA = 'whitespace-pre-wrap break-words px-4 py-2.5 text-base leading-[1.35] font-sans';
 
 export default function EvolucaoPanel({ docId, patient, documentData, onClose }) {
   const k = chave(docId, patient.id);
@@ -29,7 +29,6 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
   const [entrada, setEntrada] = useState('');
   const [pensando, setPensando] = useState(false);
   const area = useRef(null);
-  const fundo = useRef(null);
   const cursor = useRef(null); // posição a restaurar depois de mudar o texto por fora
   const naLinhaOculos = useRef(false);
   const grauVisto = useRef('');
@@ -186,57 +185,59 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
   const faltam = [...new Set(doModelo.map((id) => CAMPOS[id][0]))];
 
   return (
-    <section aria-label="Evolução" className="absolute inset-x-0 top-0 z-30 flex flex-col bg-white rounded-lg shadow-2xl border border-gray-200 border-t-4 border-t-blue-600 h-[calc(100vh-9rem)] min-h-[460px] max-h-[820px]">
-      <div className="flex items-center justify-between gap-3 pl-5 pr-2 py-1 border-b border-gray-200">
-        <h2 className="text-lg font-semibold text-gray-800 truncate">Evolução de {patient.name}</h2>
+    <section aria-label="Evolução" className="absolute inset-x-0 top-0 z-30 flex flex-col max-h-[calc(100dvh-7rem)] bg-white rounded-lg shadow-2xl border border-gray-200 border-t-4 border-t-blue-600">
+      <div className="flex items-center justify-between gap-3 pl-4 border-b border-gray-200">
+        <h2 className="text-base font-semibold text-gray-800 truncate">Evolução de {patient.name}</h2>
         <div className="flex items-center shrink-0">
           <button type="button" onClick={recomecar} className="min-h-[44px] px-3 text-sm text-gray-600 hover:text-gray-900">Voltar ao modelo</button>
           <button type="button" onClick={onClose} aria-label="Fechar evolução" className="min-h-[44px] min-w-[44px] text-2xl leading-none text-gray-500 hover:text-gray-900">×</button>
         </div>
       </div>
 
-      {/* O texto colorido fica atrás; a caixa de digitação, transparente, por cima. */}
-      <div className="relative flex-1 min-h-0">
-        <div ref={fundo} aria-hidden="true" className={`absolute inset-0 overflow-y-scroll text-gray-900 ${LETRA}`}>{trechos}{'\n'}</div>
-        <textarea
-          ref={area}
-          aria-label="Texto da evolução"
-          value={d.texto}
-          onChange={aoDigitar}
-          onSelect={aoMoverCursor}
-          onBlur={() => { if (naLinhaOculos.current) { naLinhaOculos.current = false; conferirOculos(); } }}
-          onScroll={(e) => { if (fundo.current) fundo.current.scrollTop = e.target.scrollTop; }}
-          spellCheck={false}
-          autoCapitalize="characters"
-          className={`absolute inset-0 w-full h-full resize-none overflow-y-scroll bg-transparent text-transparent caret-gray-900 border-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-300 ${LETRA}`}
-        />
+      {/* O texto colorido fica atrás e dá a altura; a caixa de digitação, transparente, vai por cima.
+          A janela cresce com o texto e só rola se ele não couber na tela. */}
+      <div className="min-h-0 overflow-y-auto focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-300">
+        <div className="relative">
+          <div aria-hidden="true" className={`min-h-[18rem] text-gray-900 ${LETRA}`}>{trechos}{'\n'}</div>
+          <textarea
+            ref={area}
+            aria-label="Texto da evolução"
+            value={d.texto}
+            onChange={aoDigitar}
+            onSelect={aoMoverCursor}
+            onBlur={() => { if (naLinhaOculos.current) { naLinhaOculos.current = false; conferirOculos(); } }}
+            spellCheck={false}
+            autoCapitalize="characters"
+            className={`absolute inset-0 block w-full h-full resize-none overflow-hidden bg-transparent text-transparent caret-gray-900 border-0 focus:outline-none ${LETRA}`}
+          />
+        </div>
       </div>
 
-      {(estado === 'pronta' || estado === 'senha') && (
-        <form onSubmit={enviar} className="flex items-center gap-2 border-t border-gray-200 pl-5 pr-2">
-          <input
-            key={estado}
-            type={estado === 'senha' ? 'password' : 'text'}
-            autoComplete={estado === 'senha' ? 'current-password' : 'off'}
-            value={entrada}
-            onChange={(e) => setEntrada(e.target.value)}
-            maxLength={4000}
-            aria-label={estado === 'senha' ? 'Senha da IA' : 'Pedir à IA'}
-            placeholder={estado === 'senha' ? 'Senha para usar a IA neste aparelho' : 'Peça à IA: retorno em 6 meses…'}
-            className="flex-1 min-w-0 min-h-[48px] bg-transparent text-base text-gray-900 placeholder-gray-500 focus:outline-none"
-          />
-          <button type="submit" disabled={pensando || !entrada.trim()} className="min-h-[44px] px-3 font-semibold text-blue-700 disabled:text-gray-400">
-            {estado === 'senha' ? 'Entrar' : 'Pedir'}
-          </button>
-        </form>
-      )}
+      <p role="status" className={`shrink-0 px-4 pb-1.5 max-h-24 overflow-y-auto text-sm ${nota?.ruim ? 'text-red-700 font-medium' : 'text-gray-600'}`}>
+        {nota ? nota.t : estado === 'desligada' ? `A IA ainda não foi ligada. ${motivo}` : faltam.length ? `Ainda como no modelo: ${faltam.join(', ')}` : estado === 'erro' ? 'Sem conexão com a IA. Você pode digitar normalmente.' : ''}
+        {nota?.desfazer && <button type="button" onClick={nota.desfazer} className="ml-2 font-semibold text-blue-700">Desfazer</button>}
+      </p>
 
-      <div className="border-t border-gray-200 px-5 py-3">
-        <p role="status" className={`mb-2 min-h-[20px] max-h-28 overflow-y-auto text-sm ${nota?.ruim ? 'text-red-700 font-medium' : 'text-gray-600'}`}>
-          {nota ? nota.t : estado === 'desligada' ? `A IA ainda não foi ligada. ${motivo}` : faltam.length ? `Ainda como no modelo: ${faltam.join(', ')}` : estado === 'erro' ? 'Sem conexão com a IA. Você pode digitar normalmente.' : ''}
-          {nota?.desfazer && <button type="button" onClick={nota.desfazer} className="ml-2 font-semibold text-blue-700">Desfazer</button>}
-        </p>
-        <button type="button" onClick={copiar} className="w-full min-h-[48px] rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold">Copiar evolução</button>
+      <div className="shrink-0 flex items-center gap-2 border-t border-gray-200 pl-4 pr-2 py-1.5">
+        {estado === 'pronta' || estado === 'senha' ? (
+          <form onSubmit={enviar} className="flex flex-1 min-w-0 items-center">
+            <input
+              key={estado}
+              type={estado === 'senha' ? 'password' : 'text'}
+              autoComplete={estado === 'senha' ? 'current-password' : 'off'}
+              value={entrada}
+              onChange={(e) => setEntrada(e.target.value)}
+              maxLength={4000}
+              aria-label={estado === 'senha' ? 'Senha da IA' : 'Pedir à IA'}
+              placeholder={estado === 'senha' ? 'Senha para usar a IA' : 'Peça à IA: retorno em 6 meses…'}
+              className="flex-1 min-w-0 min-h-[44px] bg-transparent text-base text-gray-900 placeholder-gray-500 focus:outline-none"
+            />
+            <button type="submit" disabled={pensando || !entrada.trim()} className="min-h-[44px] px-3 font-semibold text-blue-700 disabled:text-gray-400">
+              {estado === 'senha' ? 'Entrar' : 'Pedir'}
+            </button>
+          </form>
+        ) : <span className="flex-1" />}
+        <button type="button" onClick={copiar} className="shrink-0 min-h-[44px] px-4 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold">Copiar evolução</button>
       </div>
     </section>
   );

@@ -77,7 +77,7 @@ Como responder:
 - "mudancas": para cada campo que o pedido altera, o texto inteiro do campo já alterado, sem o rótulo. Preserve o que o pedido não menciona.
 - "resposta": uma frase curta em português dizendo o que fez. Se ele fez uma pergunta, responda em até 3 frases e deixe "mudancas" vazio.
 
-Estilo dele: MAIÚSCULAS, telegráfico, siglas usuais (AO, OD, OE, SEM ALT, ESCV FISIO, NEGA, HAS, DM). Conduta com um item por linha.
+Estilo dele: MAIÚSCULAS, telegráfico, siglas usuais (AO, OD, OE, SEM ALT, ESCV FISIO, NEGA, HAS, DM). Conduta com um item por linha, sem linhas em branco.
 
 Regras:
 - Nunca acrescente achado, medida, diagnóstico ou conduta que ele não informou. Os campos começam com valores padrão do modelo (NEGA, SEM ALT, 20/20, 12): ao receber um achado, substitua o padrão que ele contradiz.

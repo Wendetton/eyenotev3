@@ -72,11 +72,11 @@ const additionOptions = generateOptions(0.75, 4, 0.25, 2);
 
 /* ------------------------- EyeForm ------------------------- */
 const EyeForm = ({ eyeLabel, eyeData, eyeKey, onFieldChange, colorClass }) => (
-  <div className={`bg-white p-6 rounded-lg shadow-lg border-t-4 ${colorClass}`}>
-    <h2 className="text-xl font-semibold mb-4 text-gray-700">{eyeLabel}</h2>
-    <div className="space-y-4">
+  <div className={`bg-white px-5 py-3 rounded-lg shadow-lg border-t-4 ${colorClass}`}>
+    <h2 className="text-xl font-semibold mb-1.5 text-gray-700">{eyeLabel}</h2>
+    <div className="space-y-2">
       <div>
-        <label htmlFor={`${eyeKey}-esf`} className="block text-sm font-medium text-gray-700 mb-1">Esférico (ESF)</label>
+        <label htmlFor={`${eyeKey}-esf`} className="block text-sm font-medium text-gray-700">Esférico (ESF)</label>
         <select
           id={`${eyeKey}-esf`}
           name="esf"
@@ -88,7 +88,7 @@ const EyeForm = ({ eyeLabel, eyeData, eyeKey, onFieldChange, colorClass }) => (
         </select>
       </div>
       <div>
-        <label htmlFor={`${eyeKey}-cil`} className="block text-sm font-medium text-gray-700 mb-1">Cilindro (CIL)</label>
+        <label htmlFor={`${eyeKey}-cil`} className="block text-sm font-medium text-gray-700">Cilindro (CIL)</label>
         <select
           id={`${eyeKey}-cil`}
           name="cil"
@@ -100,7 +100,7 @@ const EyeForm = ({ eyeLabel, eyeData, eyeKey, onFieldChange, colorClass }) => (
         </select>
       </div>
       <div>
-        <label htmlFor={`${eyeKey}-eixo`} className="block text-sm font-medium text-gray-700 mb-1">Eixo</label>
+        <label htmlFor={`${eyeKey}-eixo`} className="block text-sm font-medium text-gray-700">Eixo</label>
         <select
           id={`${eyeKey}-eixo`}
           name="eixo"
@@ -129,6 +129,8 @@ export default function DocumentPage() {
   const [showPrintDialog, setShowPrintDialog] = useState(false);
   // Evolução aberta neste aparelho. Guarda o paciente: ao trocar de ficha, a janela fecha.
   const [evolucaoDe, setEvolucaoDe] = useState(null);
+  // Idade vinda do ProDoctor, com o paciente a que pertence: nunca aparece na ficha de outro.
+  const [idade, setIdade] = useState({ de: null, texto: '' });
   const printWatchRef = useRef(null);
   const [activeUsers, setActiveUsers] = useState([]);
 
@@ -139,6 +141,16 @@ export default function DocumentPage() {
   // Mantido como 'doctor' para preservar os campos selectedPatientId_doctor no Firestore.
   const userProfile = 'doctor';
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const idDaFicha = selectedPatient?.id || null;
+  useEffect(() => {
+    if (!idDaFicha) return undefined;
+    let vale = true;
+    fetch(`/api/prodoctor/idade?${new URLSearchParams({ patientId: idDaFicha, docId })}`)
+      .then((r) => r.json())
+      .then((j) => { if (vale) setIdade({ de: idDaFicha, texto: j.idade || '' }); })
+      .catch(() => {}); // sem idade, a ficha funciona igual
+    return () => { vale = false; };
+  }, [idDaFicha, docId]);
   const [patients, setPatients] = useState([]);
   const [showArchivedPatients, setShowArchivedPatients] = useState(false);
 
@@ -806,40 +818,45 @@ export default function DocumentPage() {
     // Interface integrada: Receita + Exames
     return (
       <div className="container mx-auto p-4 flex flex-col min-h-screen bg-gray-100">
-        <header className="mb-6 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center space-x-4">
+        <header className="mb-4">
+          <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <button
                 onClick={handleBackToPatients}
-                className="text-gray-500 hover:text-gray-700 transition-colors"
+                className="shrink-0 w-11 h-11 -ml-2 flex items-center justify-center text-gray-500 hover:text-gray-700 transition-colors"
                 title="Voltar para lista de pacientes"
               >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
               </button>
-              <div>
-                <h1 className="text-3xl font-bold text-gray-800">EyeNote</h1>
-                <p className="text-sm text-gray-600">
-                  Paciente: <span className="font-semibold">{selectedPatient.name}</span>
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold leading-tight text-gray-800">
+                  {selectedPatient.name}
+                  {idade.de === selectedPatient.id && idade.texto && (
+                    <span className="ml-2 font-medium text-gray-600 whitespace-nowrap">{idade.texto}</span>
+                  )}
+                </h1>
+                <p className="text-xs text-gray-600 truncate">
+                  EyeNote
                   {selectedPatient.isQuickCare && (
-                    <span className="ml-2 px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">
+                    <span className="ml-2 px-2 py-0.5 bg-green-100 text-green-800 rounded-full">
                       Atendimento Rápido
                     </span>
-                  )} | Documento: {docId} | Editando como: <span style={{ color: userColor, fontWeight: 'bold' }}>{userName}</span>
+                  )} | Editando como: <span style={{ color: userColor, fontWeight: 'bold' }}>{userName}</span> | Documento: {docId}
                 </p>
               </div>
             </div>
 
             {/* lado direito do cabeçalho: Chamador */}
-            <div className="flex flex-wrap items-end gap-2">
+            <div className="flex shrink-0 items-end gap-2">
               <button
                 type="button"
                 onClick={() => setEvolucaoDe(evolucaoDe === selectedPatient.id ? null : selectedPatient.id)}
                 aria-expanded={evolucaoDe === selectedPatient.id}
                 aria-label={rotuloEvolucao}
                 title={rotuloEvolucao}
-                className={`relative w-11 h-11 flex items-center justify-center rounded-md border border-blue-600 shadow-sm ${evolucaoDe === selectedPatient.id ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-white text-blue-600 hover:bg-blue-50'}`}
+                className={`relative shrink-0 w-11 h-11 flex items-center justify-center rounded-md border border-blue-600 shadow-sm ${evolucaoDe === selectedPatient.id ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-white text-blue-600 hover:bg-blue-50'}`}
               >
                 <ClipboardPen className="w-6 h-6" aria-hidden="true" />
                 {rotuloEvolucao === 'Continuar evolução' && (
@@ -851,7 +868,7 @@ export default function DocumentPage() {
           </div>
         </header>
 
-        <div className="flex flex-grow flex-col lg:flex-row gap-6">
+        <div className="flex flex-grow flex-col lg:flex-row gap-4">
           <main className="relative flex-grow lg:w-[62%]">
             {evolucaoDe === selectedPatient.id && (
               <EvolucaoPanel
@@ -862,7 +879,7 @@ export default function DocumentPage() {
                 onClose={() => setEvolucaoDe(null)}
               />
             )}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <EyeForm
                 eyeLabel="Olho Direito (OD)"
                 eyeData={documentData.rightEye}
@@ -879,11 +896,11 @@ export default function DocumentPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
               {/* Adição */}
-              <div className="bg-white p-6 rounded-lg shadow-lg border-t-4 border-purple-500">
-                <h2 className="text-xl font-semibold mb-4 text-gray-700">Adição</h2>
-                <div className="flex items-center mb-4">
+              <div className="bg-white px-5 py-3 rounded-lg shadow-lg border-t-4 border-purple-500">
+                <h2 className="text-xl font-semibold mb-1.5 text-gray-700">Adição</h2>
+                <div className="flex items-center mb-2">
                   <label htmlFor="addition-toggle" className="flex items-center cursor-pointer">
                     <div className="relative">
                       <input
@@ -917,49 +934,48 @@ export default function DocumentPage() {
               </div>
 
               {/* Anotações */}
-              <div className="bg-white p-6 rounded-lg shadow-lg border-t-4 border-gray-500">
-                <h2 className="text-xl font-semibold mb-4 text-gray-700">Anotações</h2>
+              <div className="bg-white px-5 py-3 rounded-lg shadow-lg border-t-4 border-gray-500">
+                <h2 className="text-xl font-semibold mb-1.5 text-gray-700">Anotações</h2>
                 <textarea
                   value={documentData.annotations || ''}
                   onChange={(e) => updateField('annotations', e.target.value)}
                   onPaste={handleAnnotationsPaste}
                   placeholder="Digite suas anotações aqui..."
-                  className="w-full h-32 p-3 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-sm text-black resize-none tabular-nums"
+                  className="block w-full h-24 p-3 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-sm text-black resize-none tabular-nums"
                 />
               </div>
             </div>
 
-            <div className="mt-6 bg-white p-6 rounded-lg shadow-lg border-t-4 border-gray-500">
-              <h2 className="text-xl font-semibold mb-4 text-gray-700">Controles</h2>
-              <div className="flex flex-wrap gap-4">
+            <div aria-label="Controles" role="group" className="mt-4 bg-white px-5 py-3 rounded-lg shadow-lg border-t-4 border-gray-500">
+              <div className="flex flex-wrap gap-2">
                 <button
                   onClick={handleReset}
-                  className="px-6 py-2 bg-red-500 hover:bg-red-600 text-white font-semibold rounded-md shadow-sm"
+                  className="px-4 min-h-[44px] bg-red-500 hover:bg-red-600 text-white font-semibold rounded-md shadow-sm"
                 >
                   Resetar Valores
                 </button>
                 <button
                   onClick={handleCopy}
-                  className="px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-md shadow-sm"
+                  className="px-4 min-h-[44px] bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-md shadow-sm"
                 >
                   {copyStatus || 'Copiar para Tabela'}
                 </button>
                 <button
                   onClick={handleCopyRefraction}
-                  className="px-6 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-md shadow-sm"
+                  className="px-4 min-h-[44px] bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-md shadow-sm"
                 >
                   {refractionCopyStatus || 'Copiar Refração'}
                 </button>
                 <button
                   onClick={() => handleArchivePatient(selectedPatient.id)}
-                  className="px-6 py-2 bg-yellow-600 hover:bg-yellow-700 text-white font-semibold rounded-md shadow-sm"
+                  className="px-4 min-h-[44px] bg-yellow-600 hover:bg-yellow-700 text-white font-semibold rounded-md shadow-sm"
                 >
                   Arquivar Paciente
                 </button>
                 <button
                   onClick={openPrintDialog}
                   disabled={!!printStatus}
-                  className="px-6 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-80 text-white font-semibold rounded-md shadow-sm"
+                  className="px-4 min-h-[44px] bg-green-600 hover:bg-green-700 disabled:opacity-80 text-white font-semibold rounded-md shadow-sm"
                 >
                   {printStatus || 'Imprimir Receita'}
                 </button>
