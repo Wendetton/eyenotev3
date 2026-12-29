@@ -20,6 +20,7 @@ import { db } from '@/lib/firebase';
 import PatientSelector from '@/components/doctor/PatientSelector';
 import ExamViewer from '@/components/doctor/ExamViewer';
 import CallPatientBar from '@/components/doctor/CallPatientBar';
+import EvolucaoPanel, { temRascunho } from '@/components/doctor/EvolucaoPanel';
 import PatientCard from '@/components/patient/PatientCard';
 import ArchivedPatients from '@/components/common/ArchivedPatients';
 import PrescriptionPrintDialog from '@/components/doctor/PrescriptionPrintDialog';
@@ -125,6 +126,8 @@ export default function DocumentPage() {
   const [printStatus, setPrintStatus] = useState('');
   const [prontuarioStatus, setProntuarioStatus] = useState(null); // { ok, text }
   const [showPrintDialog, setShowPrintDialog] = useState(false);
+  // Evolução aberta neste aparelho. Guarda o paciente: ao trocar de ficha, a janela fecha.
+  const [evolucaoDe, setEvolucaoDe] = useState(null);
   const printWatchRef = useRef(null);
   const [activeUsers, setActiveUsers] = useState([]);
 
@@ -799,7 +802,7 @@ export default function DocumentPage() {
     return (
       <div className="container mx-auto p-4 flex flex-col min-h-screen bg-gray-100">
         <header className="mb-6 py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center space-x-4">
               <button
                 onClick={handleBackToPatients}
@@ -824,14 +827,31 @@ export default function DocumentPage() {
             </div>
 
             {/* lado direito do cabeçalho: Chamador */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEvolucaoDe(evolucaoDe === selectedPatient.id ? null : selectedPatient.id)}
+                aria-expanded={evolucaoDe === selectedPatient.id}
+                className="min-h-[44px] px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-md shadow-sm whitespace-nowrap"
+              >
+                {evolucaoDe === selectedPatient.id ? 'Fechar evolução' : temRascunho(docId, selectedPatient.id) ? 'Continuar evolução' : 'Evolução'}
+              </button>
               <CallPatientBar patient={selectedPatient} compact />
             </div>
           </div>
         </header>
 
         <div className="flex flex-grow flex-col lg:flex-row gap-6">
-          <main className="flex-grow lg:w-[62%]">
+          <main className="relative flex-grow lg:w-[62%]">
+            {evolucaoDe === selectedPatient.id && (
+              <EvolucaoPanel
+                key={selectedPatient.id}
+                docId={docId}
+                patient={selectedPatient}
+                documentData={documentData}
+                onClose={() => setEvolucaoDe(null)}
+              />
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <EyeForm
                 eyeLabel="Olho Direito (OD)"
