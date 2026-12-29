@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { CAMPOS, MARCA_RX } from '@/utils/evolucao';
 
 // IA da janela de evolução.
-// GET            -> { estado: 'pronta' | 'senha' | 'desligada' }
+// GET            -> { estado: 'pronta' | 'senha' | 'desligada', motivo? }
 // POST {senha}   -> libera este aparelho por 30 dias
 // POST {pedido, campos, historico} -> { mudancas: [{id, texto}], resposta }
 //
@@ -20,7 +20,13 @@ const COOKIE = 'evolucao_acesso';
 const VALIDADE = 30 * 24 * 3600;
 const SENHA_MINIMA = 10;
 
-const ligada = () => !!process.env.ANTHROPIC_API_KEY && (process.env.EVOLUCAO_SENHA || '').length >= SENHA_MINIMA;
+// O que falta configurar neste ambiente do Vercel (só o motivo, nunca o valor).
+function pendencia() {
+  const senha = process.env.EVOLUCAO_SENHA || '';
+  const faltam = [!process.env.ANTHROPIC_API_KEY && 'ANTHROPIC_API_KEY', !senha && 'EVOLUCAO_SENHA'].filter(Boolean);
+  if (faltam.length) return `Falta no Vercel (${process.env.VERCEL_ENV || 'local'}): ${faltam.join(' e ')}.`;
+  return senha.length < SENHA_MINIMA ? `A EVOLUCAO_SENHA precisa ter ${SENHA_MINIMA} caracteres ou mais.` : '';
+}
 const resumo = (s) => createHash('sha256').update(s).digest();
 const iguais = (a, b) => timingSafeEqual(resumo(a), resumo(b));
 // Trocar a senha (ou a chave da IA) desliga todos os aparelhos liberados.
@@ -83,11 +89,12 @@ Regras:
 - Campo ausente da lista enviada teve o rótulo apagado: diga isso se o pedido depender dele.`;
 
 export async function GET(request) {
-  return responder({ estado: !ligada() ? 'desligada' : liberado(request) ? 'pronta' : 'senha' });
+  const motivo = pendencia();
+  return responder(motivo ? { estado: 'desligada', motivo } : { estado: liberado(request) ? 'pronta' : 'senha' });
 }
 
 export async function POST(request) {
-  if (!ligada()) return erro('A IA ainda não foi ligada.', 503, 'desligada');
+  if (pendencia()) return erro('A IA ainda não foi ligada.', 503, 'desligada');
   // Só JSON: um formulário de outro site não consegue chamar esta rota.
   if (!request.headers.get('content-type')?.startsWith('application/json')) return erro('Pedido inválido.', 415);
   const corpo = await request.json().catch(() => null);

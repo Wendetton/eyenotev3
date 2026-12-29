@@ -25,6 +25,7 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
   const [d, setD] = useState(() => lerRascunho(k) || { texto: MODELO, confirmados: [], rx: '' });
   const [nota, setNota] = useState(null); // { t, ruim, desfazer }
   const [estado, setEstado] = useState(''); // IA: '', 'pronta', 'senha', 'desligada', 'erro'
+  const [motivo, setMotivo] = useState('');
   const [entrada, setEntrada] = useState('');
   const [pensando, setPensando] = useState(false);
   const area = useRef(null);
@@ -109,7 +110,7 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
   const chamar = async (corpo) => {
     const r = await fetch('/api/evolucao', corpo && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
     const j = await r.json().catch(() => ({}));
-    if (vivo.current && j.estado) setEstado(j.estado);
+    if (vivo.current && j.estado) { setEstado(j.estado); setMotivo(j.motivo || ''); }
     if (!r.ok) throw new Error(j.erro || 'Não consegui responder agora. Tente de novo.');
     return j;
   };
@@ -232,7 +233,7 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
 
       <div className="border-t border-gray-200 px-5 py-3">
         <p role="status" className={`mb-2 min-h-[20px] max-h-28 overflow-y-auto text-sm ${nota?.ruim ? 'text-red-700 font-medium' : 'text-gray-600'}`}>
-          {nota ? nota.t : faltam.length ? `Ainda como no modelo: ${faltam.join(', ')}` : estado === 'desligada' ? 'A IA ainda não foi ligada.' : estado === 'erro' ? 'Sem conexão com a IA. Você pode digitar normalmente.' : ''}
+          {nota ? nota.t : estado === 'desligada' ? `A IA ainda não foi ligada. ${motivo}` : faltam.length ? `Ainda como no modelo: ${faltam.join(', ')}` : estado === 'erro' ? 'Sem conexão com a IA. Você pode digitar normalmente.' : ''}
           {nota?.desfazer && <button type="button" onClick={nota.desfazer} className="ml-2 font-semibold text-blue-700">Desfazer</button>}
         </p>
         <button type="button" onClick={copiar} className="w-full min-h-[48px] rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold">Copiar evolução</button>
