@@ -79,14 +79,14 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
     const g = organizarGrau(valor);
     if (!g) {
       // Texto livre ("OD -1 só para longe") fica como o médico escreveu.
-      if (!/[A-ZÀ-Ú]{3,}/i.test(valor)) setNota({ t: 'Não entendi o grau dos óculos em uso. Exemplo: -125 -075 180 / -1 -050 170 ad 2', ruim: true });
+      if (!/[A-ZÀ-Ú]{3,}/i.test(valor)) setNota({ t: 'Não entendi o grau dos óculos. Exemplo: -125 -075 180 / -1 -050 170 ad 2', ruim: true });
       return;
     }
-    if (g.avisos.length) return setNota({ t: `Confira os óculos em uso: ${g.avisos.join('; ')}.`, ruim: true });
+    if (g.avisos.length) return setNota({ t: `Confira os óculos: ${g.avisos.join('; ')}.`, ruim: true });
     if (g.texto === valor) return;
     grauVisto.current = g.texto;
     mudar(trocarCampo(antes.texto, 'oc', g.texto));
-    setNota({ t: 'Organizei o grau dos óculos em uso.', desfazer: () => { grauVisto.current = valor; desfazerPara(antes)(); } });
+    setNota({ t: 'Organizei o grau dos óculos.', desfazer: () => { grauVisto.current = valor; desfazerPara(antes)(); } });
   };
   const aoMoverCursor = () => {
     const c = lerCampos(atual.current.texto).oc;
@@ -181,8 +181,11 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
   // Rótulos em negrito de contorno (não muda a largura das letras, então o cursor não desalinha);
   // valores que ainda são do modelo, em cinza.
   const trechos = useMemo(() => partesDoTexto(d.texto).map((p, n) => (
-    p.rotulo ? <span key={n} style={{ WebkitTextStroke: '0.55px currentColor' }}>{p.t}</span>
-      : doModelo.includes(p.id) ? <span key={n} className="text-gray-500">{p.t}</span> : p.t
+    <span
+      key={n}
+      className={doModelo.includes(p.id) ? 'text-gray-500' : undefined}
+      style={p.negrito ? { WebkitTextStroke: '0.55px currentColor' } : undefined}
+    >{p.t}</span>
   // eslint-disable-next-line react-hooks/exhaustive-deps
   )), [d.texto, d.confirmados]);
 
