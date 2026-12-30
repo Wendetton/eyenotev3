@@ -75,3 +75,32 @@ test('a IA não altera o grau do EyeNote e não passa por cima do que foi digita
   const mexeu = e.aplicarMudancas(e.trocarCampo(t, 'hp', 'HAS'), env, [{ id: 'hp', texto: 'DM' }, { id: 'td', texto: '15' }], rx);
   assert.equal(v(mexeu.texto, 'hp'), 'HAS'); assert.equal(v(mexeu.texto, 'td'), '15'); assert.deepEqual(mexeu.pulados, ['hp']);
 });
+
+test('medicação impressa entra na conduta, é trocada na reimpressão e soma receitas diferentes', () => {
+  const hyabak = { name: 'Hyabak', instruction: 'Pingar 01 gota em ambos os olhos a cada 4 horas - Uso Contínuo.' };
+  const l1 = e.linhasMedicacao([hyabak], 'Retorno em 30 dias.');
+  const t1 = e.textoMedicacao(l1);
+  assert.equal(t1, 'PRESCREVO MEDICAÇÃO:\nHYABAK: PINGAR 01 GOTA EM AMBOS OS OLHOS A CADA 4 HORAS - USO CONTÍNUO.\nRETORNO EM 30 DIAS.');
+  assert.equal(e.textoMedicacao([]), '');
+
+  const r1 = e.aplicarMedicacao(e.MODELO, '', t1);
+  assert.ok(r1.ok && r1.texto.endsWith(`PRESCREVO RX / ORIENTO ADAPTAÇÃO\n${t1}`));
+  assert.equal(e.lerCampos(r1.texto).cd.valor, `PRESCREVO RX / ORIENTO ADAPTAÇÃO\n${t1}`);
+  assert.deepEqual(e.aplicarMedicacao(r1.texto, t1, t1), { texto: r1.texto, ok: true });
+
+  // Correção do mesmo colírio troca a linha; outro medicamento entra; a observação antiga fica.
+  const l2 = e.juntarMedicacao(l1, e.linhasMedicacao([{ ...hyabak, instruction: 'Pingar 01 gota em olho direito a cada 6 horas.' }, { name: 'Epitezan', instruction: 'Aplicar à noite.' }]));
+  assert.deepEqual(l2.map((l) => l.linha), ['HYABAK: PINGAR 01 GOTA EM OLHO DIREITO A CADA 6 HORAS.', 'EPITEZAN: APLICAR À NOITE.', 'RETORNO EM 30 DIAS.']);
+  const r2 = e.aplicarMedicacao(r1.texto, t1, e.textoMedicacao(l2));
+  assert.ok(r2.ok && !r2.texto.includes('4 HORAS') && r2.texto.split('PRESCREVO MEDICAÇÃO:').length === 2);
+
+  // Conduta vazia, conduta apagada e trecho editado pelo médico.
+  assert.equal(e.aplicarMedicacao('QP: X\nCONDUTA:\n', '', t1).texto, `QP: X\nCONDUTA:\n${t1}`);
+  assert.equal(e.aplicarMedicacao('QP: X', '', t1).texto, `QP: X\n${t1}`);
+  const editado = e.aplicarMedicacao('CONDUTA:\nHYABAK SE NECESSÁRIO', t1, 'PRESCREVO MEDICAÇÃO:\nEPITEZAN: X');
+  assert.equal(editado.ok, false);
+  assert.ok(editado.texto.endsWith('HYABAK SE NECESSÁRIO\nPRESCREVO MEDICAÇÃO:\nEPITEZAN: X'));
+  // O grau do EyeNote continua sendo atualizado com a medicação depois dele.
+  const comGrau = e.aplicarRefracao(r1.texto, '', 'OD: -1,00\nOE: -1,00');
+  assert.ok(comGrau.ok && comGrau.texto.includes('ADAPTAÇÃO\nOD: -1,00\nOE: -1,00\nPRESCREVO MEDICAÇÃO:'));
+});

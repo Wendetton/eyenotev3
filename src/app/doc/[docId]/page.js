@@ -35,7 +35,8 @@ import {
 
 import { generateMedicationPDF, generatePrescriptionPDF } from '@/utils/pdfGenerator';
 import { sendMedicationToPrinter, sendPrescriptionToPrinter, saveToProntuario, watchPrintJob } from '@/utils/printQueue';
-import { DEFAULT_CATALOG, normalizeCatalog } from '@/utils/medication';
+import { DEFAULT_CATALOG, buildMedicationEntries, normalizeCatalog } from '@/utils/medication';
+import { juntarMedicacao, linhasMedicacao, textoMedicacao } from '@/utils/evolucao';
 import { formatPastedRefraction } from '@/utils/refractionPaste';
 
 /* ------------------------- util ------------------------- */
@@ -754,8 +755,27 @@ export default function DocumentPage() {
     setShowMedDialog(true);
   };
 
+  // Medicação já prescrita em cada consulta, para a conduta da evolução. Como a evolução,
+  // fica só nesta aba (sessionStorage) e nunca vai para o banco.
+  const [medPrescrita, setMedPrescrita] = useState({}); // { [patientId]: [{ nome, linha }] }
+  const lerMedPrescrita = (patientId) => {
+    if (medPrescrita[patientId]) return medPrescrita[patientId];
+    try {
+      const salvo = JSON.parse(sessionStorage.getItem(`medicacao:${docId}:${patientId}`));
+      return Array.isArray(salvo) ? salvo : [];
+    } catch { return []; }
+  };
+  const registrarMedicacao = ({ items, note }) => {
+    const patientId = selectedPatient?.id;
+    if (!patientId) return;
+    const linhas = juntarMedicacao(lerMedPrescrita(patientId), linhasMedicacao(buildMedicationEntries(items), note));
+    try { sessionStorage.setItem(`medicacao:${docId}:${patientId}`, JSON.stringify(linhas)); } catch { /* sem armazenamento: vale até recarregar */ }
+    setMedPrescrita((m) => ({ ...m, [patientId]: linhas }));
+  };
+
   const handlePrintMedication = ({ items, note, copies }) => {
     setShowMedDialog(false);
+    registrarMedicacao({ items, note });
     return printAndSave((patient) => sendMedicationToPrinter(patient, docId, items, { note, copies }), setMedStatus);
   };
 
@@ -763,6 +783,7 @@ export default function DocumentPage() {
     setShowMedDialog(false);
     try {
       generateMedicationPDF(selectedPatient, items, { note, copies });
+      registrarMedicacao({ items, note });
     } catch (e) {
       console.error('Erro ao gerar receita de medicação:', e);
       alert('Erro ao gerar a receita. Tente novamente.');
@@ -921,6 +942,7 @@ export default function DocumentPage() {
                 docId={docId}
                 patient={selectedPatient}
                 documentData={documentData}
+                medicacao={textoMedicacao(lerMedPrescrita(selectedPatient.id))}
                 onClose={() => setEvolucaoDe(null)}
               />
             )}
