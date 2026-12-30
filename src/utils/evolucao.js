@@ -2,13 +2,17 @@
 // A evolução é texto comum: cada campo é localizado pelo rótulo do modelo do médico.
 
 export const MODELO = `QP: ROTINA
+
 HP: NEGA
 HOP: NEGA
-ÓCULOS EM USO: 
+ÓCULOS: 
+
 AV CC OD: 20/20 OE: 20/20
+
 BIO
 OD: SEM ALT
 OE: SEM ALT
+
 FO OD: ESCV FISIO    OE: ESCV FISIO
 TONO OD: 12               OE: 12
 
@@ -23,7 +27,7 @@ export const CAMPOS = {
   qp: ['QP', 'queixa principal e história da queixa atual'],
   hp: ['HP', 'história patológica, medicações em uso e alergias'],
   hop: ['HOP', 'história oftalmológica pregressa e história familiar ocular'],
-  oc: ['óculos em uso', 'grau dos óculos que o paciente já usa'],
+  oc: ['óculos', 'grau dos óculos que o paciente já usa'],
   avd: ['AV', 'acuidade visual com correção, OD'],
   ave: ['AV', 'acuidade visual com correção, OE'],
   biod: ['BIO', 'biomicroscopia, OD'],
@@ -36,7 +40,7 @@ export const CAMPOS = {
 };
 
 const SECOES = [
-  [/^QP:/m, 'qp'], [/^HP:/m, 'hp'], [/^HOP:/m, 'hop'], [/^ÓCULOS EM USO:/m, 'oc'],
+  [/^QP:/m, 'qp'], [/^HP:/m, 'hp'], [/^HOP:/m, 'hop'], [/^ÓCULOS(?: EM USO)?:/m, 'oc'],
   [/^AV CC(?= OD:)/m, 'avd', 'ave'], [/^BIO\b:?/m, 'biod', 'bioe'], [/^FO(?= OD:)/m, 'fod', 'foe'],
   [/^TONO(?= OD:)/m, 'td', 'te'], [/^CONDUTA:/m, 'cd'],
 ];
@@ -81,24 +85,36 @@ export function trocarCampo(texto, id, valor) {
   return antes + valor + texto.slice(c.fim);
 }
 
+// Campos cujo valor também sai em negrito (os demais ficam em letra normal), como no modelo do médico.
+const VALOR_EM_NEGRITO = ['qp', 'hp', 'hop', 'oc', 'avd', 'ave', 'cd'];
+
 // Texto em pedaços, na ordem: rótulos (o que fica entre os campos) e valores dos campos.
+// Cada pedaço diz se é negrito.
 export function partesDoTexto(texto) {
   const partes = [];
   let i = 0;
   for (const [id, c] of Object.entries(lerCampos(texto)).sort((a, b) => a[1].ini - b[1].ini)) {
-    if (c.ini > i) partes.push({ t: texto.slice(i, c.ini), rotulo: true });
-    if (c.fim > c.ini) partes.push({ t: texto.slice(c.ini, c.fim), id });
+    if (c.ini > i) partes.push({ t: texto.slice(i, c.ini), rotulo: true, negrito: true });
+    if (c.fim > c.ini) partes.push({ t: texto.slice(c.ini, c.fim), id, negrito: VALOR_EM_NEGRITO.includes(id) });
     i = c.fim;
   }
   if (i < texto.length) partes.push({ t: texto.slice(i) });
   return partes;
 }
 
-// A evolução em HTML simples (rótulos em negrito), para colar em editores que aceitam formatação.
+// A evolução em HTML simples (negrito como na tela), para colar em editores que aceitam formatação.
 export function evolucaoEmHtml(texto) {
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/ {2,}/g, (m) => `${'&nbsp;'.repeat(m.length - 1)} `).replace(/\n/g, '<br>');
-  return partesDoTexto(texto).map((p) => (p.rotulo && p.t.trim() ? `<b>${esc(p.t)}</b>` : esc(p.t))).join('');
+  let html = '';
+  let aberto = false;
+  for (const p of partesDoTexto(texto)) {
+    const negrito = !!p.negrito;
+    if (negrito !== aberto) html += negrito ? '<b>' : '</b>';
+    aberto = negrito;
+    html += esc(p.t);
+  }
+  return html + (aberto ? '</b>' : '');
 }
 
 const PADRAO = lerCampos(MODELO);

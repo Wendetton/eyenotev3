@@ -28,12 +28,14 @@ test('rótulo apagado some sem estragar os vizinhos', () => {
   const t = e.MODELO.replace('HOP: NEGA\n', '');
   assert.equal(v(t, 'hop'), undefined); assert.equal(v(t, 'hp'), 'NEGA'); assert.equal(e.trocarCampo(t, 'hop', 'X'), t);
 });
-test('pedaços remontam o texto e o HTML põe só os rótulos em negrito', () => {
+test('pedaços remontam o texto e o HTML sai com o negrito do modelo', () => {
   const t = e.trocarCampo(e.MODELO, 'qp', 'BAV <2 ANOS> & DOR');
   assert.equal(e.partesDoTexto(t).map((p) => p.t).join(''), t);
   const h = e.evolucaoEmHtml(t);
-  assert.ok(h.startsWith('<b>QP: </b>BAV &lt;2 ANOS&gt; &amp; DOR<b><br>HP: </b>NEGA'));
-  assert.ok(h.includes('CONDUTA:<br></b>PRESCREVO RX') && !h.includes('\n') && !h.includes('  '));
+  assert.ok(h.startsWith('<b>QP: BAV &lt;2 ANOS&gt; &amp; DOR<br><br>HP: NEGA<br>HOP: NEGA<br>ÓCULOS: <br><br>AV CC OD: 20/20 OE: 20/20<br><br>BIO<br>OD: </b>SEM ALT<b><br>OE: </b>SEM ALT<b><br><br>FO OD: </b>ESCV FISIO<b>'));
+  assert.ok(h.endsWith('CONDUTA:<br>PRESCREVO RX / ORIENTO ADAPTAÇÃO</b>') && !h.includes('\n') && !h.includes('  '));
+  // rascunho antigo, com o rótulo anterior, continua sendo lido
+  assert.equal(e.lerCampos('QP: X\nÓCULOS EM USO: -1,00\nCONDUTA:\nY').oc.valor, '-1,00');
   assert.equal(h.replace(/<br>/g, '\n').replace(/<\/?b>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), t);
 });
 test('sabe o que ainda é do modelo', () => {
