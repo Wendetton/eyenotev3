@@ -28,6 +28,14 @@ test('rótulo apagado some sem estragar os vizinhos', () => {
   const t = e.MODELO.replace('HOP: NEGA\n', '');
   assert.equal(v(t, 'hop'), undefined); assert.equal(v(t, 'hp'), 'NEGA'); assert.equal(e.trocarCampo(t, 'hop', 'X'), t);
 });
+test('pedaços remontam o texto e o HTML põe só os rótulos em negrito', () => {
+  const t = e.trocarCampo(e.MODELO, 'qp', 'BAV <2 ANOS> & DOR');
+  assert.equal(e.partesDoTexto(t).map((p) => p.t).join(''), t);
+  const h = e.evolucaoEmHtml(t);
+  assert.ok(h.startsWith('<b>QP: </b>BAV &lt;2 ANOS&gt; &amp; DOR<b><br>HP: </b>NEGA'));
+  assert.ok(h.includes('CONDUTA:<br></b>PRESCREVO RX') && !h.includes('\n') && !h.includes('  '));
+  assert.equal(h.replace(/<br>/g, '\n').replace(/<\/?b>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), t);
+});
 test('sabe o que ainda é do modelo', () => {
   assert.equal(e.camposDoModelo(e.MODELO).length, 12);
   assert.ok(!e.camposDoModelo(e.trocarCampo(e.MODELO, 'td', '16')).includes('td'));

@@ -81,6 +81,26 @@ export function trocarCampo(texto, id, valor) {
   return antes + valor + texto.slice(c.fim);
 }
 
+// Texto em pedaços, na ordem: rótulos (o que fica entre os campos) e valores dos campos.
+export function partesDoTexto(texto) {
+  const partes = [];
+  let i = 0;
+  for (const [id, c] of Object.entries(lerCampos(texto)).sort((a, b) => a[1].ini - b[1].ini)) {
+    if (c.ini > i) partes.push({ t: texto.slice(i, c.ini), rotulo: true });
+    if (c.fim > c.ini) partes.push({ t: texto.slice(c.ini, c.fim), id });
+    i = c.fim;
+  }
+  if (i < texto.length) partes.push({ t: texto.slice(i) });
+  return partes;
+}
+
+// A evolução em HTML simples (rótulos em negrito), para colar em editores que aceitam formatação.
+export function evolucaoEmHtml(texto) {
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/ {2,}/g, (m) => `${'&nbsp;'.repeat(m.length - 1)} `).replace(/\n/g, '<br>');
+  return partesDoTexto(texto).map((p) => (p.rotulo && p.t.trim() ? `<b>${esc(p.t)}</b>` : esc(p.t))).join('');
+}
+
 const PADRAO = lerCampos(MODELO);
 
 // Campos que ainda estão exatamente como vieram do modelo e que ninguém confirmou.
