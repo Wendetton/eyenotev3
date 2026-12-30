@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   MODELO, CAMPOS, lerCampos, trocarCampo, camposDoModelo, camposAlterados, textoRefracao, aplicarRefracao,
-  organizarGrau, pareceGrau, camposParaIA, aplicarMudancas,
+  organizarGrau, pareceGrau, camposParaIA, aplicarMudancas, partesDoTexto, evolucaoEmHtml,
 } from '../../utils/evolucao';
 
 // Janela da evolução, sobre o seletor de graus. Abre só no aparelho em que foi clicada.
@@ -152,7 +152,16 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
   const copiar = async () => {
     conferirOculos();
     try {
-      await navigator.clipboard.writeText(atual.current.texto.trim());
+      const texto = atual.current.texto.trim();
+      try {
+        // Com negrito nos rótulos, para onde aceitar formatação; texto comum para o resto.
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([evolucaoEmHtml(texto)], { type: 'text/html' }),
+          'text/plain': new Blob([texto], { type: 'text/plain' }),
+        })]);
+      } catch {
+        await navigator.clipboard.writeText(texto);
+      }
       setNota({ t: 'Copiado. No ProDoctor, clique na evolução e aperte Ctrl+V.' });
     } catch {
       area.current?.focus(); area.current?.select();
@@ -169,20 +178,13 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
 
   /* ---------- Tela ---------- */
   const doModelo = camposDoModelo(d.texto, d.confirmados);
-  const trechos = useMemo(() => {
-    const campos = lerCampos(d.texto);
-    const partes = [];
-    let i = 0;
-    for (const id of doModelo) {
-      const c = campos[id];
-      partes.push(d.texto.slice(i, c.ini), <span key={id} className="text-gray-500">{d.texto.slice(c.ini, c.fim)}</span>);
-      i = c.fim;
-    }
-    partes.push(d.texto.slice(i));
-    return partes;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d.texto, d.confirmados]);
-  const faltam = [...new Set(doModelo.map((id) => CAMPOS[id][0]))];
+  // Rótulos em negrito de contorno (não muda a largura das letras, então o cursor não desalinha);
+  // valores que ainda são do modelo, em cinza.
+  const trechos = useMemo(() => partesDoTexto(d.texto).map((p, n) => (
+    p.rotulo ? <span key={n} style={{ WebkitTextStroke: '0.55px currentColor' }}>{p.t}</span>
+      : doModelo.includes(p.id) ? <span key={n} className="text-gray-500">{p.t}</span> : p.t
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  )), [d.texto, d.confirmados]);
 
   return (
     <section aria-label="Evolução" className="absolute inset-x-0 top-0 z-30 flex flex-col max-h-[calc(100dvh-7rem)] bg-white rounded-lg shadow-2xl border border-gray-200 border-t-4 border-t-blue-600">
@@ -214,7 +216,7 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
       </div>
 
       <p role="status" className={`shrink-0 px-4 pb-1.5 max-h-24 overflow-y-auto text-sm ${nota?.ruim ? 'text-red-700 font-medium' : 'text-gray-600'}`}>
-        {nota ? nota.t : estado === 'desligada' ? `A IA ainda não foi ligada. ${motivo}` : faltam.length ? `Ainda como no modelo: ${faltam.join(', ')}` : estado === 'erro' ? 'Sem conexão com a IA. Você pode digitar normalmente.' : ''}
+        {nota ? nota.t : estado === 'desligada' ? `A IA ainda não foi ligada. ${motivo}` : estado === 'erro' ? 'Sem conexão com a IA. Você pode digitar normalmente.' : ''}
         {nota?.desfazer && <button type="button" onClick={nota.desfazer} className="ml-2 font-semibold text-blue-700">Desfazer</button>}
       </p>
 
