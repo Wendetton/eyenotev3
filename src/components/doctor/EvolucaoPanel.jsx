@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   MODELO, CAMPOS, lerCampos, trocarCampo, camposDoModelo, camposAlterados, textoRefracao, aplicarRefracao,
-  organizarGrau, pareceGrau, camposParaIA, aplicarMudancas, partesDoTexto, evolucaoEmHtml,
+  organizarGrau, pareceGrau, camposParaIA, aplicarMudancas, partesDoTexto, evolucaoEmHtml, aplicarMedicacao,
 } from '../../utils/evolucao';
 
 // Janela da evolução, sobre o seletor de graus. Abre só no aparelho em que foi clicada.
@@ -12,7 +12,7 @@ const chave = (docId, patientId) => `evolucao:${docId}:${patientId}`;
 function lerRascunho(k) {
   try {
     const r = JSON.parse(sessionStorage.getItem(k));
-    if (typeof r?.texto === 'string') return { confirmados: [], rx: '', ...r };
+    if (typeof r?.texto === 'string') return { confirmados: [], rx: '', med: '', ...r };
   } catch {}
   return null;
 }
@@ -20,9 +20,10 @@ export const temRascunho = (docId, patientId) => typeof window !== 'undefined' &
 
 const LETRA = 'whitespace-pre-wrap break-words px-4 py-2.5 text-base leading-[1.35] font-sans';
 
-export default function EvolucaoPanel({ docId, patient, documentData, onClose }) {
+// `medicacao` é o texto da medicação prescrita nesta consulta (janela "Medicação"), já pronto para a conduta.
+export default function EvolucaoPanel({ docId, patient, documentData, medicacao = '', onClose }) {
   const k = chave(docId, patient.id);
-  const [d, setD] = useState(() => lerRascunho(k) || { texto: MODELO, confirmados: [], rx: '' });
+  const [d, setD] = useState(() => lerRascunho(k) || { texto: MODELO, confirmados: [], rx: '', med: '' });
   const [nota, setNota] = useState(null); // { t, ruim, desfazer }
   const [estado, setEstado] = useState(''); // IA: '', 'pronta', 'senha', 'desligada', 'erro'
   const [motivo, setMotivo] = useState('');
@@ -57,7 +58,7 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
     atual.current = { ...atual.current, texto, ...extra };
     setD(atual.current);
   };
-  const desfazerPara = (antes) => () => { mudar(antes.texto, { confirmados: antes.confirmados, rx: antes.rx }); setNota(null); };
+  const desfazerPara = (antes) => () => { mudar(antes.texto, { confirmados: antes.confirmados, rx: antes.rx, med: antes.med }); setNota(null); };
 
   // O grau do seletor entra sozinho na conduta e acompanha qualquer mudança.
   const rx = useMemo(() => textoRefracao(documentData), [documentData]);
@@ -69,6 +70,18 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
     if (!r.ok) setNota({ t: 'O grau mudou no EyeNote, mas você editou esse trecho da conduta. Confira o grau.', ruim: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rx]);
+
+  // A medicação impressa também entra sozinha na conduta; reimprimir atualiza o trecho.
+  useEffect(() => {
+    const { texto, med: anterior } = atual.current;
+    if (anterior === medicacao) return;
+    const r = aplicarMedicacao(texto, anterior, medicacao);
+    mudar(r.texto, { med: medicacao });
+    setNota(r.ok
+      ? { t: 'Medicação prescrita adicionada à conduta.' }
+      : { t: 'Imprimi nova medicação, mas você editou esse trecho da conduta. Pus no fim: confira se algo ficou repetido.', ruim: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [medicacao]);
 
   /* ---------- Óculos em uso ---------- */
   const conferirOculos = () => {
@@ -170,7 +183,7 @@ export default function EvolucaoPanel({ docId, patient, documentData, onClose })
   };
   const recomecar = () => {
     const antes = atual.current;
-    mudar(aplicarRefracao(MODELO, '', rx).texto, { confirmados: [], rx });
+    mudar(aplicarMedicacao(aplicarRefracao(MODELO, '', rx).texto, '', medicacao).texto, { confirmados: [], rx, med: medicacao });
     grauVisto.current = '';
     historico.current = [];
     setNota({ t: 'Voltou ao modelo.', desfazer: desfazerPara(antes) });

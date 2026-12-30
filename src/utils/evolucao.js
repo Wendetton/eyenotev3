@@ -160,6 +160,45 @@ export function aplicarRefracao(texto, anterior, nova) {
   return { texto, ok: !texto.includes('PRESCREVO RX') };
 }
 
+/* ---------- Medicação prescrita no EyeNote ---------- */
+export const TITULO_MEDICACAO = 'PRESCREVO MEDICAÇÃO:';
+const maiusculas = (s) => String(s ?? '').trim().toLocaleUpperCase('pt-BR');
+
+// Itens da receita ([{ name, instruction }]) e observação -> linhas da conduta, no estilo do médico.
+export function linhasMedicacao(itens, observacao = '') {
+  const linhas = (itens || [])
+    .filter((e) => maiusculas(e?.name))
+    .map((e) => ({ nome: maiusculas(e.name), linha: [maiusculas(e.name), maiusculas(e.instruction)].filter(Boolean).join(': ') }));
+  if (maiusculas(observacao)) linhas.push({ nome: '', linha: maiusculas(observacao) });
+  return linhas;
+}
+
+// Junta uma nova receita ao que já foi prescrito na consulta: o mesmo medicamento (reimpressão
+// ou correção) troca de lugar com o anterior; medicamento novo entra na lista; a observação
+// que vale é a última.
+export function juntarMedicacao(antes, novas) {
+  const nomes = new Set(novas.map((l) => l.nome));
+  const mantidas = (antes || []).filter((l) => l.nome && !nomes.has(l.nome));
+  const observacao = novas.find((l) => !l.nome) || (antes || []).find((l) => !l.nome);
+  return [...mantidas, ...novas.filter((l) => l.nome), ...(observacao ? [observacao] : [])];
+}
+
+export const textoMedicacao = (linhas) =>
+  (linhas?.length ? [TITULO_MEDICACAO, ...linhas.map((l) => l.linha)].join('\n') : '');
+
+// Põe a medicação no fim da conduta, ou troca a que estava. ok=false: o médico mexeu no
+// trecho anterior; a nova entra no fim e ele precisa conferir se algo ficou repetido.
+export function aplicarMedicacao(texto, anterior, nova) {
+  if (anterior === nova) return { texto, ok: true };
+  if (anterior && texto.includes(anterior)) {
+    return { texto: nova ? texto.replace(anterior, () => nova) : texto.replace(anterior, '').replace(/\n+$/, ''), ok: true };
+  }
+  if (!nova) return { texto, ok: true };
+  const cd = lerCampos(texto).cd;
+  const novo = cd ? trocarCampo(texto, 'cd', cd.valor ? `${cd.valor}\n${nova}` : nova) : `${texto.trimEnd()}\n${nova}`;
+  return { texto: novo, ok: !anterior };
+}
+
 /* ---------- Óculos em uso ---------- */
 // "-125 -075 180 / -1 -050 170 ad 2" -> "OD -1,25 -0,75 x 180°    OE -1,00 -0,50 x 170°    AD +2,00"
 // Só organiza. Na dúvida devolve avisos (ou null, se não entendeu) e nada é trocado.
