@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 
 // POST /api/prodoctor/receita
 // Anexa o PDF da receita em "Imagens e Documentos" do prontuário do paciente no ProDoctor.
-// Corpo: { patientId, docId, pdfBase64, prescriptionType }
+// Corpo: { patientId, docId, pdfBase64, prescriptionType } para a receita de óculos, ou
+// { patientId, docId, pdfBase64, kind: 'medication', summary } para a de medicação.
 //
 // As chaves da API (PRODOCTOR_API_KEY / PRODOCTOR_API_PASSWORD) ficam só no servidor.
 // O Eyenote não tem login, então a rota só grava quando a ficha do paciente existe, pertence
@@ -96,6 +97,11 @@ export async function POST(req) {
   const docId = typeof body?.docId === 'string' ? body.docId.trim() : '';
   const pdfBase64 = typeof body?.pdfBase64 === 'string' ? body.pdfBase64 : '';
   const isProg = body?.prescriptionType === 'prog';
+  const isMedication = body?.kind === 'medication';
+  // Nomes dos medicamentos, só para as anotações do documento: uma linha, tamanho limitado.
+  const summary = typeof body?.summary === 'string'
+    ? body.summary.replace(/\s+/g, ' ').trim().slice(0, 300)
+    : '';
 
   // "JVBERi" = "%PDF-" em base64. A receita tem poucas dezenas de KB.
   if (!patientId || !docId || patientId.includes('/') || !pdfBase64.startsWith('JVBERi') || pdfBase64.length > 1_500_000) {
@@ -125,16 +131,20 @@ export async function POST(req) {
     const doc = {
       paciente: { codigo },
       tipo: 1, // 1 = documento (PDF)
-      nomeDocumento: `Receita de óculos - ${now.dateBR}.pdf`,
+      nomeDocumento: `Receita de ${isMedication ? 'medicação' : 'óculos'} - ${now.dateBR}.pdf`,
       documento: pdfBase64,
-      anotacoes: `Receita de óculos (lentes ${isProg ? 'progressivas' : 'monofocais'}). Enviada pelo Eyenote.`,
+      anotacoes: isMedication
+        ? `Receita de medicação${summary ? ` (${summary})` : ''}. Enviada pelo Eyenote.`
+        : `Receita de óculos (lentes ${isProg ? 'progressivas' : 'monofocais'}). Enviada pelo Eyenote.`,
       localProDoctor: { codigo: LOCAL_PRODOCTOR },
     };
     const usuario = USUARIOS_PRODOCTOR[docId];
     if (usuario) doc.usuario = { codigo: usuario };
 
-    // Receita reimpressa no mesmo dia substitui a anterior em vez de duplicar.
-    const previous = fields.prodoctorReceita?.mapValue?.fields;
+    // Receita de óculos reimpressa no mesmo dia substitui a anterior em vez de duplicar.
+    // A de medicação sempre entra como documento novo: num mesmo dia pode haver mais de uma
+    // (por exemplo, uma em duas vias e outra simples) e nenhuma pode sumir do prontuário.
+    const previous = isMedication ? null : fields.prodoctorReceita?.mapValue?.fields;
     const previousCode = previous?.dia?.stringValue === now.day ? toInt(previous.codigoDocumento) : null;
 
     let codigoDocumento = null;
@@ -154,7 +164,7 @@ export async function POST(req) {
     }
 
     // Guarda o código do documento na ficha para a próxima reimpressão substituir este.
-    if (codigoDocumento && !replaced) {
+    if (codigoDocumento && !replaced && !isMedication) {
       await fetch(patientUrl(patientId, '&updateMask.fieldPaths=prodoctorReceita'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

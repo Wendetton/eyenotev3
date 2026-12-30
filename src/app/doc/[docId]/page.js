@@ -25,6 +25,7 @@ import EvolucaoPanel, { temRascunho } from '@/components/doctor/EvolucaoPanel';
 import PatientCard from '@/components/patient/PatientCard';
 import ArchivedPatients from '@/components/common/ArchivedPatients';
 import PrescriptionPrintDialog from '@/components/doctor/PrescriptionPrintDialog';
+import MedicationDialog from '@/components/doctor/MedicationDialog';
 
 import {
   subscribeToDocumentPatients,
@@ -32,8 +33,9 @@ import {
   createPatient
 } from '@/utils/patientUtils';
 
-import { generatePrescriptionPDF } from '@/utils/pdfGenerator';
-import { sendPrescriptionToPrinter, saveToProntuario, watchPrintJob } from '@/utils/printQueue';
+import { generateMedicationPDF, generatePrescriptionPDF } from '@/utils/pdfGenerator';
+import { sendMedicationToPrinter, sendPrescriptionToPrinter, saveToProntuario, watchPrintJob } from '@/utils/printQueue';
+import { DEFAULT_CATALOG, normalizeCatalog } from '@/utils/medication';
 import { formatPastedRefraction } from '@/utils/refractionPaste';
 
 /* ------------------------- util ------------------------- */
@@ -127,6 +129,10 @@ export default function DocumentPage() {
   const [printStatus, setPrintStatus] = useState('');
   const [prontuarioStatus, setProntuarioStatus] = useState(null); // { ok, text }
   const [showPrintDialog, setShowPrintDialog] = useState(false);
+  const [medStatus, setMedStatus] = useState('');
+  const [showMedDialog, setShowMedDialog] = useState(false);
+  // Medicamentos à disposição na janela "Medicação"; a lista padrão vale até o médico salvar a dele.
+  const [medCatalog, setMedCatalog] = useState(DEFAULT_CATALOG);
   // Evolução aberta neste aparelho. Guarda o paciente: ao trocar de ficha, a janela fecha.
   const [evolucaoDe, setEvolucaoDe] = useState(null);
   // Idade vinda do ProDoctor, com o paciente a que pertence: nunca aparece na ficha de outro.
@@ -676,25 +682,25 @@ export default function DocumentPage() {
     setShowPrintDialog(true);
   };
 
-  // Envia a receita para a fila de impressão; o agente no computador da mesa imprime sozinho.
-  const handlePrintPrescription = async (options) => {
-    setShowPrintDialog(false);
+  // Envia um PDF para a fila de impressão (o agente no computador da mesa imprime sozinho) e,
+  // em paralelo, salva no prontuário. `send` cria o pedido; `setStatus` é o rótulo do botão.
+  const printAndSave = async (send, setStatus) => {
     if (!selectedPatient) return alert('Nenhum paciente selecionado');
     if (printWatchRef.current) return; // já há uma impressão em andamento
     const finish = (label) => {
       if (printWatchRef.current) { printWatchRef.current(); printWatchRef.current = null; }
-      setPrintStatus(label);
-      setTimeout(() => setPrintStatus(''), 4000);
+      setStatus(label);
+      setTimeout(() => setStatus(''), 4000);
     };
     try {
-      setPrintStatus('Enviando...');
+      setStatus('Enviando...');
       printWatchRef.current = () => {};
       const patientId = selectedPatient.id;
-      const { jobRef, pdfBase64, prescriptionType } = await sendPrescriptionToPrinter(selectedPatient, documentData, docId, options);
+      const { jobRef, ...document } = await send(selectedPatient);
 
       // Em paralelo, salva a receita no prontuário do ProDoctor. A impressão não espera por isso.
       setProntuarioStatus({ ok: true, text: 'Prontuário: salvando...' });
-      saveToProntuario({ patientId, docId, pdfBase64, prescriptionType }).then((r) => {
+      saveToProntuario({ patientId, docId, ...document }).then((r) => {
         setProntuarioStatus(
           r.saved
             ? { ok: true, text: r.replaced ? 'Prontuário: receita substituída ✓' : 'Prontuário: receita salva ✓' }
@@ -704,8 +710,8 @@ export default function DocumentPage() {
       });
       printWatchRef.current = watchPrintJob(jobRef, {
         onStatus: (status, job) => {
-          if (status === 'pending') setPrintStatus('Aguardando impressora...');
-          else if (status === 'printing') setPrintStatus('Imprimindo...');
+          if (status === 'pending') setStatus('Aguardando impressora...');
+          else if (status === 'printing') setStatus('Imprimindo...');
           else if (status === 'done') finish('Impresso ✓');
           else if (status === 'error') {
             finish('Erro na impressão');
@@ -721,6 +727,45 @@ export default function DocumentPage() {
       console.error('Erro ao enviar receita para impressão:', e);
       finish('Erro ao enviar');
       alert('Erro ao enviar a receita para impressão. Tente novamente.');
+    }
+  };
+
+  const handlePrintPrescription = (options) => {
+    setShowPrintDialog(false);
+    return printAndSave((patient) => sendPrescriptionToPrinter(patient, documentData, docId, options), setPrintStatus);
+  };
+
+  /* ------------------------- Receita de medicação ------------------------- */
+  // Lista de medicamentos do médico, compartilhada entre os aparelhos.
+  useEffect(() => {
+    if (!docId) return;
+    return onSnapshot(
+      doc(db, 'medicationCatalogs', docId),
+      (snap) => setMedCatalog(snap.exists() ? normalizeCatalog(snap.data().items) : DEFAULT_CATALOG),
+      (e) => console.error('Erro ao carregar a lista de medicamentos:', e),
+    );
+  }, [docId]);
+
+  const saveMedCatalog = (items) =>
+    setDoc(doc(db, 'medicationCatalogs', docId), { items, updatedAt: serverTimestamp() });
+
+  const openMedDialog = () => {
+    if (!selectedPatient) return alert('Nenhum paciente selecionado');
+    setShowMedDialog(true);
+  };
+
+  const handlePrintMedication = ({ items, note, copies }) => {
+    setShowMedDialog(false);
+    return printAndSave((patient) => sendMedicationToPrinter(patient, docId, items, { note, copies }), setMedStatus);
+  };
+
+  const handleDownloadMedication = ({ items, note, copies }) => {
+    setShowMedDialog(false);
+    try {
+      generateMedicationPDF(selectedPatient, items, { note, copies });
+    } catch (e) {
+      console.error('Erro ao gerar receita de medicação:', e);
+      alert('Erro ao gerar a receita. Tente novamente.');
     }
   };
 
@@ -974,10 +1019,17 @@ export default function DocumentPage() {
                 </button>
                 <button
                   onClick={openPrintDialog}
-                  disabled={!!printStatus}
+                  disabled={!!printStatus || !!medStatus}
                   className="px-4 min-h-[44px] bg-green-600 hover:bg-green-700 disabled:opacity-80 text-white font-semibold rounded-md shadow-sm"
                 >
                   {printStatus || 'Imprimir Receita'}
+                </button>
+                <button
+                  onClick={openMedDialog}
+                  disabled={!!printStatus || !!medStatus}
+                  className="px-4 min-h-[44px] bg-teal-600 hover:bg-teal-700 disabled:opacity-80 text-white font-semibold rounded-md shadow-sm"
+                >
+                  {medStatus || 'Medicação'}
                 </button>
               </div>
             </div>
@@ -995,6 +1047,17 @@ export default function DocumentPage() {
                 onPrint={handlePrintPrescription}
                 onDownload={handleGeneratePrescription}
                 onClose={() => setShowPrintDialog(false)}
+              />
+            )}
+
+            {showMedDialog && selectedPatient && (
+              <MedicationDialog
+                patient={selectedPatient}
+                catalog={medCatalog}
+                onSaveCatalog={saveMedCatalog}
+                onPrint={handlePrintMedication}
+                onDownload={handleDownloadMedication}
+                onClose={() => setShowMedDialog(false)}
               />
             )}
 
